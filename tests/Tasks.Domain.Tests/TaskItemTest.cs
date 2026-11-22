@@ -52,7 +52,7 @@ public class TaskItemTest
         Assert.Equal(task.Description, newDescription);
     }
 
-    [Fact(DisplayName = "Completar uma tarefa já completada deve retornar Conflict.")]
+    [Fact(DisplayName = "Completar uma tarefa deve ser idempotente.")]
     public void Complete_Twice()
     {
         var task = new TaskItem("estudar Docker", ValidCreatorId);
@@ -60,10 +60,10 @@ public class TaskItemTest
         var result1 = task.Complete();
 
         Assert.True(task.IsDone);
-        Assert.IsType<Unit>(result1.Value);
+        Assert.IsType<Unit>(result1);
 
         var result2 = task.Complete();
         
-        Assert.IsType<Conflict>(result2.Value);
+        Assert.IsType<Unit>(result2);
     }
 }

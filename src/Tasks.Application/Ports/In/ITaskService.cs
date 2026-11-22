@@ -7,7 +7,8 @@ public interface ITaskService
 {
     Task<Result<TaskItemDto, Error>> CreateAsync(ulong creatorId, string description);
     Task<Result<TaskItemDto, Error>> FindByIdAsync(Guid taskId, ulong creatorId);
-    Task<Result<TaskItemDto, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId, string newDescription);
+    Task<Result<TaskItemDto, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId, string newDescription, uint? expectedVersion);
+    Task<Result<Unit, Error>> CompleteAsync(Guid taskId, ulong creatorId);
     Task<Result<Unit, Error>> DeleteAsync(Guid taskId, ulong creatorId);
     Task<IReadOnlyList<TaskItemDto>> GetAllUserTasksAsync(ulong creatorId);
 }

@@ -2,6 +2,8 @@ using System.Runtime.CompilerServices;
 
 namespace Tasks.Domain.Common.Result;
 
+// union escrita na mão pra ter mais controle sobre NRT
+
 [Union]
 public sealed class Result<T, TError> : IUnion 
     where T : notnull

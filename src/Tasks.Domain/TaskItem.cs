@@ -12,6 +12,7 @@ public sealed class TaskItem
     public ulong CreatorId { get; private set; }
     public bool IsDone { get; private set; }
     public string Description { get; private set; }
+    public uint Version { get; private set;  }
 
     public TaskItem(string description, ulong creatorId)
     {
@@ -32,10 +33,8 @@ public sealed class TaskItem
         return new Unit();
     }
 
-    public Result<Unit, Conflict> Complete()
+    public Unit Complete()
     {
-        if (IsDone) return new Conflict("A tarefa já foi completada");
-
         IsDone = true;
         return new Unit();
     }

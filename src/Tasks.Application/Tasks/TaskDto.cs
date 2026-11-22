@@ -6,4 +6,5 @@ public sealed record TaskItemDto
     public ulong CreatorId { get; init; }
     public bool IsDone { get; set; }
     public required string Description { get; set; }
+    public uint Version { get; init; }
 }

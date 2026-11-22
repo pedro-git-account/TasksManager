@@ -13,7 +13,8 @@ file static class MapTaskItem
         Id = taskItem.Id,
         CreatorId = taskItem.CreatorId,
         IsDone = taskItem.IsDone,
-        Description = taskItem.Description
+        Description = taskItem.Description,
+        Version = taskItem.Version
     };
 }
 
@@ -45,13 +46,14 @@ public sealed class TasksService(ITaskRepository taskRepository) : ITaskService
         };
     }
 
-    public async Task<Result<TaskItemDto, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId, string newDescription)
+    public async Task<Result<TaskItemDto, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId,
+        string newDescription, uint? expectedVersion)
     {
         if (creatorId is 0) return new InvalidData($"{nameof(creatorId)} não pode ser 0.");
         if (TaskItem.IsDescriptionInvalid(newDescription))
             return new InvalidData(ErrorMessages.InvalidDescriptionLengthMessage);
 
-        var result = await taskRepository.UpdateDescriptionAsync(taskId, creatorId, newDescription);
+        var result = await taskRepository.UpdateDescriptionAsync(taskId, creatorId, newDescription, expectedVersion);
 
         return result switch
         {
@@ -59,6 +61,8 @@ public sealed class TasksService(ITaskRepository taskRepository) : ITaskService
             Error e => e
         };
     }
+
+    public Task<Result<Unit, Error>> CompleteAsync(Guid taskId, ulong creatorId) => taskRepository.CompleteAsync(taskId, creatorId);
 
     public Task<Result<Unit, Error>> DeleteAsync(Guid taskId, ulong creatorId) => taskRepository.DeleteAsync(taskId, creatorId);
 

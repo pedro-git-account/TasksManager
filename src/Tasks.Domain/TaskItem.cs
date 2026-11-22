@@ -8,9 +8,9 @@ public sealed class TaskItem
     public const short MaxDescriptionLength = 300;
     public const short MinDescriptionLength = 5;
     
-    public Guid Id { get; private set; }
+    public Guid Id { get; private init; }
     public ulong CreatorId { get; private set; }
-    public bool IsDone { get; set; }
+    public bool IsDone { get; private set; }
     public string Description { get; private set; }
 
     public TaskItem(string description, ulong creatorId)
@@ -24,20 +24,20 @@ public sealed class TaskItem
         Id = Guid.CreateVersion7();
     }
 
-    public Result<TaskItem> ChangeDescription(string newDescription)
+    public Result<Unit, InvalidData> ChangeDescription(string newDescription)
     {
         if (IsDescriptionInvalid(newDescription)) return new InvalidData(ErrorMessages.InvalidDescriptionLengthMessage);
 
         Description = newDescription;
-        return new Ok<TaskItem>(this);
+        return new Unit();
     }
 
-    public Result Complete()
+    public Result<Unit, Conflict> Complete()
     {
         if (IsDone) return new Conflict("A tarefa já foi completada");
 
         IsDone = true;
-        return new Ok();
+        return new Unit();
     }
 
     public static bool IsDescriptionInvalid(string description)

@@ -5,9 +5,9 @@ namespace Tasks.Application.Ports.Out;
 
 public interface ITaskRepository
 {
-    Task<Result<TaskItem>> CreateAsync(ulong creatorId, string description);
-    Task<Option<TaskItem>> FindByIdAsync(Guid taskId);
-    Task<Result<TaskItem>> UpdateDescriptionAsync(Guid taskId, ulong creatorId, string newDescription);
-    Task<Result> DeleteAsync(Guid taskId);
+    Task<Result<TaskItem, Error>> CreateAsync(ulong creatorId, string description);
+    Task<Result<TaskItem, Error>> FindByIdAsync(Guid taskId, ulong creatorId);
+    Task<Result<TaskItem, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId, string newDescription);
+    Task<Result<Unit, Error>> DeleteAsync(Guid taskId, ulong creatorId);
     Task<IReadOnlyList<TaskItem>> GetAllUserTasksAsync(ulong creatorId);
 }

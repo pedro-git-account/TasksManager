@@ -19,33 +19,33 @@ file static class MapTaskItem
 
 public sealed class TasksService(ITaskRepository taskRepository) : ITaskService
 {
-    public async Task<Result<TaskItemDto>> CreateAsync(ulong creatorId, string description)
+    public async Task<Result<TaskItemDto, Error>> CreateAsync(ulong creatorId, string description)
     {
         if (creatorId is 0) return new InvalidData($"{nameof(creatorId)} não pode ser 0.");
         if (TaskItem.IsDescriptionInvalid(description))
             return new InvalidData(ErrorMessages.InvalidDescriptionLengthMessage);
-        
+
         var result = await taskRepository.CreateAsync(creatorId, description);
 
         return result switch
         {
-            Ok<TaskItem> (var t) => new Ok<TaskItemDto>(t.ToDto()),
+            TaskItem t => t.ToDto(),
             Error e => e
         };
     }
 
-    public async Task<Option<TaskItemDto>> FindByIdAsync(Guid taskId)
+    public async Task<Result<TaskItemDto, Error>> FindByIdAsync(Guid taskId, ulong creatorId)
     {
-        var result = await taskRepository.FindByIdAsync(taskId);
+        var result = await taskRepository.FindByIdAsync(taskId, creatorId);
 
         return result switch
         {
-            Some<TaskItem> (var t) => new Some<TaskItemDto>(t.ToDto()),
-            None n => n
+            TaskItem t => t.ToDto(),
+            Error e => e
         };
     }
 
-    public async Task<Result<TaskItemDto>> UpdateDescriptionAsync(Guid taskId, ulong creatorId, string newDescription)
+    public async Task<Result<TaskItemDto, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId, string newDescription)
     {
         if (creatorId is 0) return new InvalidData($"{nameof(creatorId)} não pode ser 0.");
         if (TaskItem.IsDescriptionInvalid(newDescription))
@@ -55,24 +55,17 @@ public sealed class TasksService(ITaskRepository taskRepository) : ITaskService
 
         return result switch
         {
-            Ok<TaskItem> (var t) => new Ok<TaskItemDto>(t.ToDto()),
+            TaskItem t => t.ToDto(),
             Error e => e
         };
     }
 
-    public async Task<Result> DeleteAsync(Guid taskId) => await taskRepository.DeleteAsync(taskId);
+    public Task<Result<Unit, Error>> DeleteAsync(Guid taskId, ulong creatorId) => taskRepository.DeleteAsync(taskId, creatorId);
 
     public async Task<IReadOnlyList<TaskItemDto>> GetAllUserTasksAsync(ulong creatorId)
     {
         var tasks = await taskRepository.GetAllUserTasksAsync(creatorId);
 
-        return [.. tasks
-            .Select(t => new TaskItemDto
-            {
-                Id = t.Id,
-                CreatorId = t.CreatorId,
-                IsDone = t.IsDone,
-                Description = t.Description
-            })];
+        return [.. tasks.Select(t => t.ToDto())];
     }
 }

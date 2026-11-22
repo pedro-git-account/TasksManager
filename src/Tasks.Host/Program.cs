@@ -1,0 +1,1 @@
+Console.WriteLine("Se você rodou um dotnet run e apareceu essa mensagem, o projeto compila.");

@@ -1,0 +1,9 @@
+namespace Tasks.Application.Tasks;
+
+public sealed record TaskItemDto
+{
+    public Guid Id { get; init; }
+    public ulong CreatorId { get; init; }
+    public bool IsDone { get; set; }
+    public required string Description { get; set; }
+}

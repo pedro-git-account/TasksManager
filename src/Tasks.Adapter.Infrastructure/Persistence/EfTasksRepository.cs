@@ -33,7 +33,7 @@ public sealed class EfTasksRepository(RunSafe runSafe, AppDbContext db) : ITaskR
         }, ex => ex);
 
     public Task<Result<TaskItem, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId, string newDescription,
-        uint? expectedVersion) =>
+        RowVersion? expectedVersion) =>
         runSafe.ExecuteAsync<Result<TaskItem, Error>>(async () =>
         {
             var taskItem = await db.TaskItems.FirstOrDefaultAsync(t => t.Id == taskId && t.CreatorId == creatorId);

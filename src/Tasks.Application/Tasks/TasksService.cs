@@ -47,7 +47,7 @@ public sealed class TasksService(ITaskRepository taskRepository) : ITaskService
     }
 
     public async Task<Result<TaskItemDto, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId,
-        string newDescription, uint? expectedVersion)
+        string newDescription, RowVersion? expectedVersion)
     {
         if (creatorId is 0) return new InvalidData($"{nameof(creatorId)} não pode ser 0.");
         if (TaskItem.IsDescriptionInvalid(newDescription))

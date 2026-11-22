@@ -12,7 +12,7 @@ public sealed class TaskItem
     public ulong CreatorId { get; private set; }
     public bool IsDone { get; private set; }
     public string Description { get; private set; }
-    public uint Version { get; private set;  }
+    public RowVersion Version { get; private set; }
 
     public TaskItem(string description, ulong creatorId)
     {

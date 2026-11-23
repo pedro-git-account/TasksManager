@@ -5,6 +5,7 @@ using NetCord.Hosting.Services.ApplicationCommands;
 using Serilog;
 using Tasks.Adapter.Infrastructure;
 using Tasks.Adapter.Infrastructure.Persistence;
+using Tasks.Adapter.NetCord.Features.Tasks;
 using Tasks.Application.Ports.In;
 using Tasks.Application.Ports.Out;
 using Tasks.Application.Tasks;
@@ -59,6 +60,6 @@ using (var scope = host.Services.CreateScope())
     await dbHealth.MigrateOrDieAsync();
 }
 
-host.AddModules(typeof(Program).Assembly);
+host.AddModules(typeof(TasksCommandModule).Assembly);
 
 await host.RunAsync();

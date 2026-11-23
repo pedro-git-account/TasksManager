@@ -7,18 +7,20 @@ namespace Tasks.Adapter.Infrastructure.Persistence;
 
 public sealed class EfTasksRepository(RunSafe runSafe, AppDbContext db) : ITaskRepository
 {
-    private string NotFoundTaskMsg(Guid taskId, ulong creatorId) => $"Tarefa com id {taskId} pertencente a {creatorId} não foi encontrada. Verifique se ela realmente existe ou não foi excluída.";
-        
-    public Task<Result<TaskItem, Error>> CreateAsync(ulong creatorId, string description) => runSafe.ExecuteAsync<Result<TaskItem, Error>>(
-        async () =>
-        {
-            var taskItem = new TaskItem(description, creatorId);
+    private static string NotFoundTaskMsg(Guid taskId, ulong creatorId) =>
+        $"A tarefa com id `{taskId}` pertencente a `{creatorId}` não foi encontrada. Verifique se ela realmente existe ou não foi excluída.";
 
-            db.TaskItems.Add(taskItem);
-            await db.SaveChangesAsync();
+    public Task<Result<TaskItem, Error>> CreateAsync(ulong creatorId, string description) =>
+        runSafe.ExecuteAsync<Result<TaskItem, Error>>(
+            async () =>
+            {
+                var taskItem = new TaskItem(description, creatorId);
 
-            return taskItem;
-        }, ex => ex);
+                db.TaskItems.Add(taskItem);
+                await db.SaveChangesAsync();
+
+                return taskItem;
+            }, ex => ex);
 
     public Task<Result<TaskItem, Error>> FindByIdAsync(Guid taskId, ulong creatorId) =>
         runSafe.ExecuteAsync<Result<TaskItem, Error>>(async () =>
@@ -41,7 +43,7 @@ public sealed class EfTasksRepository(RunSafe runSafe, AppDbContext db) : ITaskR
             if (taskItem is null) return new NotFound(NotFoundTaskMsg(taskId, creatorId));
 
             if (taskItem.Description.Equals(newDescription)) return taskItem;
-            
+
             if (expectedVersion.HasValue)
                 db.Entry(taskItem).Property(t => t.Version).OriginalValue = expectedVersion.Value;
 
@@ -83,12 +85,21 @@ public sealed class EfTasksRepository(RunSafe runSafe, AppDbContext db) : ITaskR
     public Task<Result<Unit, Error>> DeleteAsync(Guid taskId, ulong creatorId) =>
         runSafe.ExecuteAsync<Result<Unit, Error>>(async () =>
         {
-            await db.TaskItems
+            var affected = await db.TaskItems
                 .Where(t => t.Id == taskId && t.CreatorId == creatorId)
                 .ExecuteDeleteAsync();
+
+            if (affected is 0) return new NotFound(NotFoundTaskMsg(taskId, creatorId));
 
             return new Unit();
         }, ex => ex);
 
-    public async Task<IReadOnlyList<TaskItem>> GetAllUserTasksAsync(ulong creatorId) => await db.TaskItems.ToArrayAsync();
+    public Task<Result<IReadOnlyList<TaskItem>, Error>> GetAllUserTasksAsync(ulong creatorId) =>
+        runSafe.ExecuteAsync<Result<IReadOnlyList<TaskItem>, Error>>(async () =>
+        {
+            return await db.TaskItems
+                .AsNoTracking()
+                .Where(t => t.CreatorId == creatorId)
+                .ToArrayAsync();
+        }, ex => ex);
 }

@@ -13,29 +13,30 @@ public class TaskItemTest
             
         var task = new TaskItem(description, ValidCreatorId);
         
-        Assert.Equal(description, task.Description);
+        Assert.Equal(task.Description, description);
         Assert.NotEqual(Guid.Empty, task.Id);
     }
     
     [Fact(DisplayName = "Descrição curta demais deve dar ArgumentException.")]
-    public void ShortDescripton()
+    public void ShortDescription()
     {
         Assert.Throws<ArgumentException>(() => new TaskItem(new string('a', TaskItem.MinDescriptionLength - 1), ValidCreatorId));
     }
     
     [Fact(DisplayName = "Descrição longa demais deve dar ArgumentException.")]
-    public void LongDescripton()
+    public void LongDescription()
     {
         Assert.Throws<ArgumentException>(() => new TaskItem(new string('a', TaskItem.MaxDescriptionLength + 1), ValidCreatorId));
     }
 
-    [Fact(DisplayName = "Descrição com exatamente os limites deve ser criada com sucesso.")]
-    public void OnLimitDescription()
+    [Theory(DisplayName = "Descrição exatamente no limite deve ser aceita.")]
+    [InlineData(TaskItem.MinDescriptionLength)]
+    [InlineData(TaskItem.MaxDescriptionLength)]
+    public void OnLimitDescription(int length)
     {
-        var exception = Record.Exception(() => new TaskItem(new string('a', TaskItem.MaxDescriptionLength), ValidCreatorId));
-        var exception2 = Record.Exception(() => new TaskItem(new string('a', TaskItem.MinDescriptionLength), ValidCreatorId));
-        
-        Assert.False(exception is ArgumentException && exception2 is ArgumentException);
+        var exception = Record.Exception(() => new TaskItem(new string('a', length), ValidCreatorId));
+
+        Assert.Null(exception);
     }
 
     [Fact(DisplayName = "Ao atualizar uma descrição, o objeto deve ser atualizado e a função retornar Unit.")]
@@ -52,6 +53,19 @@ public class TaskItemTest
         Assert.Equal(task.Description, newDescription);
     }
 
+    [Fact(DisplayName = "A descrição não deve ser atualizada se for inválida")]
+    public void Description_InvalidUpdate()
+    {
+        var description = "descrição válida";
+        
+        var task = new TaskItem(description, ValidCreatorId);
+
+        var changeResult = task.ChangeDescription(new string(' ', TaskItem.MaxDescriptionLength + 1));
+        
+        Assert.IsType<InvalidData>(changeResult.Value);
+        Assert.Equal(description, task.Description);
+    }
+
     [Fact(DisplayName = "Completar uma tarefa deve ser idempotente.")]
     public void Complete_Twice()
     {
@@ -65,5 +79,6 @@ public class TaskItemTest
         var result2 = task.Complete();
         
         Assert.IsType<Unit>(result2);
+        Assert.True(task.IsDone);
     }
 }

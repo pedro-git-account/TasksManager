@@ -10,5 +10,5 @@ public interface ITaskRepository
     Task<Result<TaskItem, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId, string newDescription, RowVersion? expectedVersion);
     Task<Result<Unit, Error>> CompleteAsync(Guid taskId, ulong creatorId);
     Task<Result<Unit, Error>> DeleteAsync(Guid taskId, ulong creatorId);
-    Task<IReadOnlyList<TaskItem>> GetAllUserTasksAsync(ulong creatorId);
+    Task<Result<IReadOnlyList<TaskItem>, Error>> GetAllUserTasksAsync(ulong creatorId);
 }

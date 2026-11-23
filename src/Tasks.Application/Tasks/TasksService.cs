@@ -66,10 +66,14 @@ public sealed class TasksService(ITaskRepository taskRepository) : ITaskService
 
     public Task<Result<Unit, Error>> DeleteAsync(Guid taskId, ulong creatorId) => taskRepository.DeleteAsync(taskId, creatorId);
 
-    public async Task<IReadOnlyList<TaskItemDto>> GetAllUserTasksAsync(ulong creatorId)
+    public async Task<Result<IReadOnlyList<TaskItemDto>, Error>> GetAllUserTasksAsync(ulong creatorId)
     {
         var tasks = await taskRepository.GetAllUserTasksAsync(creatorId);
 
-        return [.. tasks.Select(t => t.ToDto())];
+        return tasks switch
+        {
+            IReadOnlyList<TaskItem> taskItems => taskItems.Select(t => t.ToDto()).ToArray(),
+            Error e => e
+        };
     }
 }

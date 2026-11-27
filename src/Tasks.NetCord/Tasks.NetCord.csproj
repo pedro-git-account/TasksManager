@@ -15,6 +15,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <RootNamespace>Tasks.NetCord</RootNamespace>
   </PropertyGroup>
 
 </Project>

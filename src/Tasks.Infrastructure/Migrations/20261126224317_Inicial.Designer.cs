@@ -5,15 +5,15 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Tasks.Adapter.Infrastructure.Persistence;
+using Tasks.Infrastructure;
 
 #nullable disable
 
-namespace Tasks.Adapter.Infrastructure.Migrations;
+namespace Tasks.Infrastructure.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261122225132_Inicial")]
-partial class _20261122225132_Inicial
+[Migration("20261126224317_Inicial")]
+partial class _20261126224317_Inicial
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -48,6 +48,8 @@ partial class _20261122225132_Inicial
                     .HasColumnName("xmin");
 
                 b.HasKey("Id");
+
+                b.HasIndex("CreatorId", "Id");
 
                 b.ToTable("TaskItems");
             });

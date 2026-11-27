@@ -20,9 +20,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Tasks.Adapter.Api\Tasks.Adapter.Api.csproj" />
-    <ProjectReference Include="..\Tasks.Adapter.Infrastructure\Tasks.Adapter.Infrastructure.csproj" />
-    <ProjectReference Include="..\Tasks.Adapter.NetCord\Tasks.Adapter.NetCord.csproj" />
+    <ProjectReference Include="..\Tasks.Api\Tasks.Api.csproj" />
+    <ProjectReference Include="..\Tasks.Infrastructure\Tasks.Infrastructure.csproj" />
+    <ProjectReference Include="..\Tasks.NetCord\Tasks.NetCord.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,8 +1,8 @@
 using Tasks.Application.Tasks;
 using Tasks.Domain;
-using Tasks.Domain.Common.Result;
+using Tasks.Domain.Common.Results;
 
-namespace Tasks.Application.Ports.In;
+namespace Tasks.Application.Interfaces;
 
 public interface ITaskService
 {
@@ -11,5 +11,5 @@ public interface ITaskService
     Task<Result<TaskItemDto, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId, string newDescription, RowVersion? expectedVersion);
     Task<Result<Unit, Error>> CompleteAsync(Guid taskId, ulong creatorId);
     Task<Result<Unit, Error>> DeleteAsync(Guid taskId, ulong creatorId);
-    Task<Result<IReadOnlyList<TaskItemDto>, Error>> GetAllUserTasksAsync(ulong creatorId);
+    Task<Result<IReadOnlyList<TaskItemDto>, Error>> GetAllUserTasksAsync(ulong creatorId, Guid? after);
 }

@@ -3,12 +3,9 @@ using NetCord.Hosting.Gateway;
 using NetCord.Hosting.Services;
 using NetCord.Hosting.Services.ApplicationCommands;
 using Serilog;
-using Tasks.Adapter.Infrastructure;
-using Tasks.Adapter.Infrastructure.Persistence;
-using Tasks.Adapter.NetCord.Features.Tasks;
-using Tasks.Application.Ports.In;
-using Tasks.Application.Ports.Out;
-using Tasks.Application.Tasks;
+using Tasks.Infrastructure;
+using Tasks.NetCord.Features.Tasks;
+using Tasks.Application.Interfaces;
 
 DotNetEnv.Env.Load();
 
@@ -48,7 +45,6 @@ services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionStrin
 services
     .AddSingleton<RunSafe>()
     .AddScoped<DbHealth>()
-    .AddScoped<ITaskRepository, EfTasksRepository>()
     .AddScoped<ITaskService, TasksService>();
     
 var host = builder.Build();

@@ -4,11 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Tasks.Adapter.Infrastructure.Persistence;
+using Tasks.Infrastructure;
 
 #nullable disable
 
-namespace Tasks.Adapter.Infrastructure.Migrations;
+namespace Tasks.Infrastructure.Migrations;
 
 [DbContext(typeof(AppDbContext))]
 partial class AppDbContextModelSnapshot : ModelSnapshot
@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261122225132_Inicial";
+    public override string LastMigrationId => "20261126224317_Inicial";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -50,6 +50,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("xmin");
 
                 b.HasKey("Id");
+
+                b.HasIndex("CreatorId", "Id");
 
                 b.ToTable("TaskItems");
             });

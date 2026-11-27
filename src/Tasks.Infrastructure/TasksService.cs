@@ -1,0 +1,136 @@
+using Microsoft.EntityFrameworkCore;
+using Tasks.Application.Interfaces;
+using Tasks.Domain;
+using Tasks.Domain.Common.Errors;
+using Tasks.Domain.Common.Results;
+using Tasks.Application.Tasks;
+
+namespace Tasks.Infrastructure;
+
+file static class MapTaskItem
+{
+    public static TaskItemDto ToDto(this TaskItem taskItem) => new()
+    {
+        Id = taskItem.Id,
+        CreatorId = taskItem.CreatorId,
+        IsDone = taskItem.IsDone,
+        Description = taskItem.Description,
+        Version = taskItem.Version
+    };
+}
+
+public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskService
+{
+    private static string NotFoundTaskMsg(Guid taskId, ulong creatorId) =>
+        $"A tarefa com id `{taskId}` pertencente a `{creatorId}` não foi encontrada. Verifique se ela realmente existe ou não foi excluída.";
+    
+    public async Task<Result<TaskItemDto, Error>> CreateAsync(ulong creatorId, string description)
+    {
+        var creation = TaskItem.Create(description, creatorId);
+
+        if (creation is InvalidData invalid) return invalid;
+
+        var taskItem = (TaskItem)creation.Value;
+
+        return await runSafe.ExecuteAsync<Result<TaskItemDto, Error>>(
+            async () =>
+            {
+                db.TaskItems.Add(taskItem);
+                await db.SaveChangesAsync();
+
+                return taskItem.ToDto();
+            }, ex => ex);
+    }
+
+    public async Task<Result<TaskItemDto, Error>> FindByIdAsync(Guid taskId, ulong creatorId) => await runSafe.ExecuteAsync<Result<TaskItemDto, Error>>(async () =>
+        {
+            var taskItem = await db.TaskItems
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.Id == taskId && t.CreatorId == creatorId);
+
+            if (taskItem is null) return new NotFound(NotFoundTaskMsg(taskId, creatorId));
+
+            return taskItem.ToDto();
+        }, ex => ex);
+
+    public async Task<Result<TaskItemDto, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId,
+        string newDescription, RowVersion? expectedVersion)
+    {
+        if (creatorId is 0) return new InvalidData(ErrorMessages.CreatorIdIs0Message);
+        if (TaskItem.IsDescriptionInvalid(newDescription))
+            return new InvalidData(ErrorMessages.InvalidDescriptionLengthMessage);
+        
+        return await runSafe.ExecuteAsync<Result<TaskItemDto, Error>>(async () =>
+        {
+            var taskItem = await db.TaskItems.FirstOrDefaultAsync(t => t.Id == taskId && t.CreatorId == creatorId);
+
+            if (taskItem is null) return new NotFound(NotFoundTaskMsg(taskId, creatorId));
+
+            if (taskItem.Description.Equals(newDescription)) return taskItem.ToDto();
+
+            if (expectedVersion.HasValue)
+                db.Entry(taskItem).Property(t => t.Version).OriginalValue = expectedVersion.Value;
+
+            var tryChange = taskItem.ChangeDescription(newDescription);
+
+            if (tryChange is InvalidData i) return i;
+
+            try
+            {
+                await db.SaveChangesAsync();
+                return taskItem.ToDto();
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                var entry = ex.Entries.Single();
+
+                var dbValues = await entry.GetDatabaseValuesAsync();
+
+                if (dbValues is null) return new NotFound(NotFoundTaskMsg(taskId, creatorId));
+
+                return new Conflict($"A tarefa com id {taskId} foi alterada, tente novamente.");
+            }
+        }, ex => ex);
+    }
+
+    public Task<Result<Unit, Error>> CompleteAsync(Guid taskId, ulong creatorId) =>
+        runSafe.ExecuteAsync<Result<Unit, Error>>(async () =>
+        {
+            var taskItem = await db.TaskItems.FirstOrDefaultAsync(t => t.Id == taskId && t.CreatorId == creatorId);
+
+            if (taskItem is null) return new NotFound(NotFoundTaskMsg(taskId, creatorId));
+
+            var result = taskItem.Complete();
+
+            await db.SaveChangesAsync();
+
+            return result;
+        }, ex => ex);
+
+    public Task<Result<Unit, Error>> DeleteAsync(Guid taskId, ulong creatorId) => runSafe.ExecuteAsync<Result<Unit, Error>>(async () =>
+    {
+        await db.TaskItems
+            .Where(t => t.Id == taskId && t.CreatorId == creatorId)
+            .ExecuteDeleteAsync();
+        
+        return new Unit();
+    }, ex => ex);
+
+    public async Task<Result<IReadOnlyList<TaskItemDto>, Error>> GetAllUserTasksAsync(ulong creatorId, Guid? after) => await runSafe.ExecuteAsync<Result<IReadOnlyList<TaskItemDto>, Error>>(async () =>
+    {
+        const short pageSize = 25;
+
+        var query = after.HasValue
+            ? db.TaskItems.FromSql($"""SELECT *, xmin FROM "TaskItems" WHERE "Id" > {after.Value}""")
+            : db.TaskItems;
+
+        var itens = await query
+            .AsNoTracking()
+            .Where(t => t.CreatorId == creatorId)
+            .OrderBy(t => t.Id)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return itens.Select(t => t.ToDto()).ToList();
+    }, ex => ex);
+}

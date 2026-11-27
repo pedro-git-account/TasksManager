@@ -3,10 +3,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Tasks.Adapter.Infrastructure.Migrations;
+namespace Tasks.Infrastructure.Migrations;
 
 /// <inheritdoc />
-public partial class _20261122225132_Inicial : Migration
+public partial class _20261126224317_Inicial : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -25,6 +25,11 @@ public partial class _20261122225132_Inicial : Migration
             {
                 table.PrimaryKey("PK_TaskItems", x => x.Id);
             });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_TaskItems_CreatorId_Id",
+            table: "TaskItems",
+            columns: new[] { "CreatorId", "Id" });
     }
 
     /// <inheritdoc />

@@ -1,11 +1,11 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Tasks.Adapter.Api/Tasks.Adapter.Api.csproj" />
-    <Project Path="src/Tasks.Adapter.Infrastructure/Tasks.Adapter.Infrastructure.csproj" />
-    <Project Path="src/Tasks.Adapter.NetCord/Tasks.Adapter.NetCord.csproj" />
     <Project Path="src/Tasks.Application/Tasks.Application.csproj" />
     <Project Path="src/Tasks.Domain/Tasks.Domain.csproj" />
     <Project Path="src/Tasks.Host/Tasks.Host.csproj" />
+    <Project Path="src\Tasks.Api\Tasks.Api.csproj" />
+    <Project Path="src\Tasks.Infrastructure\Tasks.Infrastructure.csproj" />
+    <Project Path="src\Tasks.NetCord\Tasks.NetCord.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Tasks.Domain.Tests/Tasks.Domain.Tests.csproj" />

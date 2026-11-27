@@ -1,8 +1,8 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
-using Tasks.Domain.Common.Result;
+using Tasks.Domain.Common.Results;
 
-namespace Tasks.Adapter.Infrastructure;
+namespace Tasks.Infrastructure;
 
 public sealed class RunSafe(ILogger<RunSafe> logger)
 {

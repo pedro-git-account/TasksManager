@@ -1,9 +1,10 @@
+using System.Text;
 using NetCord.Services.ApplicationCommands;
-using Tasks.Application.Ports.In;
+using Tasks.Application.Interfaces;
 using Tasks.Application.Tasks;
-using Tasks.Domain.Common.Result;
+using Tasks.Domain.Common.Results;
 
-namespace Tasks.Adapter.NetCord.Features.Tasks;
+namespace Tasks.NetCord.Features.Tasks;
 
 public sealed class TasksCommandModule(ITaskService taskService) : ApplicationCommandModule<ApplicationCommandContext>
 {
@@ -101,6 +102,46 @@ public sealed class TasksCommandModule(ITaskService taskService) : ApplicationCo
         return result switch
         {
             Unit => $"Tarefa `{taskId}` excluída.",
+            Error e => e.Message
+        };
+    }
+
+    // função e comando de listagem temporários
+    
+    private static string TempFormat(IEnumerable<TaskItemDto> taskItemDtos)
+    {
+        var sb = new StringBuilder();
+
+        foreach (var taskItem in taskItemDtos)
+        {
+            sb.Append($"""
+                       Id: `{taskItem.Id}`
+                       Já foi feita: {(taskItem.IsDone ? "Sim" : "Não")}
+                       Descrição: {taskItem.Description}
+                       
+                       """);
+        }
+
+        return sb.ToString();
+    }
+
+    [SlashCommand("listar_tarefas", "Lista suas tarefas.")]
+    public async Task<string> ListTask(
+        [SlashCommandParameter(Name = "id", Description = "O id da tarefa.")]
+        string rawTaskId = "")
+    {
+        var taskId = Guid.Empty;
+        
+        if (rawTaskId != "" && !TryParseTaskId(rawTaskId, out taskId)) return InvalidTaskIdMessage;
+
+        Result<IReadOnlyList<TaskItemDto>, Error> list;
+        
+        if (rawTaskId == "") list = await taskService.GetAllUserTasksAsync(Context.User.Id, null);
+        else list = await taskService.GetAllUserTasksAsync(Context.User.Id, taskId);
+
+        return list switch
+        {
+            IReadOnlyList<TaskItemDto> taskItemDtos => TempFormat(taskItemDtos),
             Error e => e.Message
         };
     }

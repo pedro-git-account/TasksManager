@@ -1,8 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using Tasks.Adapter.Infrastructure.Persistence;
 
-namespace Tasks.Adapter.Infrastructure;
+namespace Tasks.Infrastructure;
 
 public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 {

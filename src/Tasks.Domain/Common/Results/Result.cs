@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace Tasks.Domain.Common.Result;
+namespace Tasks.Domain.Common.Results;
 
 // union escrita na mão pra ter mais controle sobre NRT
 

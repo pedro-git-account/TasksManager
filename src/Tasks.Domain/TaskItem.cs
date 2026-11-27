@@ -1,5 +1,5 @@
-﻿using Tasks.Domain.Common.Error;
-using Tasks.Domain.Common.Result;
+﻿using Tasks.Domain.Common.Errors;
+using Tasks.Domain.Common.Results;
 
 namespace Tasks.Domain;
 
@@ -9,20 +9,26 @@ public sealed class TaskItem
     public const short MinDescriptionLength = 5;
     
     public Guid Id { get; private init; }
-    public ulong CreatorId { get; private set; }
+    public ulong CreatorId { get; private init; }
     public bool IsDone { get; private set; }
-    public string Description { get; private set; }
+    public string Description { get; private set; } = "Sem descrição.";
     public RowVersion Version { get; private set; }
 
-    public TaskItem(string description, ulong creatorId)
-    {
-        ArgumentNullException.ThrowIfNull(description);
-        if (IsDescriptionInvalid(description)) throw new ArgumentException(ErrorMessages.InvalidDescriptionLengthMessage);
-        if (creatorId is 0) throw new ArgumentException($"{nameof(creatorId)} é 0.");
+    private TaskItem() {}
 
-        CreatorId = creatorId;
-        Description = description;
-        Id = Guid.CreateVersion7();
+    public static Result<TaskItem, InvalidData> Create(string description, ulong creatorId)
+    {
+        if (IsDescriptionInvalid(description)) return new InvalidData(ErrorMessages.InvalidDescriptionLengthMessage);
+        if (creatorId is 0) return new InvalidData(ErrorMessages.CreatorIdIs0Message);
+        
+        return new TaskItem
+        {
+            Id = Guid.CreateVersion7(),
+            CreatorId = creatorId,
+            IsDone = false,
+            Description = description,
+            Version = new RowVersion(0)
+        };
     }
 
     public Result<Unit, InvalidData> ChangeDescription(string newDescription)

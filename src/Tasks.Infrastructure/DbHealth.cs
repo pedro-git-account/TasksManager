@@ -1,8 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Tasks.Adapter.Infrastructure.Persistence;
 
-namespace Tasks.Adapter.Infrastructure;
+namespace Tasks.Infrastructure;
 
 public sealed class DbHealth(ILogger<DbHealth> logger, AppDbContext db)
 {

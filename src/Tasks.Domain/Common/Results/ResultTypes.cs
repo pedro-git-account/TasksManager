@@ -1,4 +1,4 @@
-namespace Tasks.Domain.Common.Result;
+namespace Tasks.Domain.Common.Results;
 
 public readonly record struct Unit;
 

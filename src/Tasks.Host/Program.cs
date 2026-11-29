@@ -1,11 +1,15 @@
 using Microsoft.EntityFrameworkCore;
+using NetCord;
 using NetCord.Hosting.Gateway;
 using NetCord.Hosting.Services;
 using NetCord.Hosting.Services.ApplicationCommands;
+using NetCord.Hosting.Services.ComponentInteractions;
+using NetCord.Services.ComponentInteractions;
 using Serilog;
 using Tasks.Infrastructure;
 using Tasks.NetCord.Features.Tasks;
 using Tasks.Application.Interfaces;
+using Tasks.NetCord.Features.Tasks.Components;
 
 DotNetEnv.Env.Load();
 
@@ -37,7 +41,10 @@ services
     {
         options.Token = botToken;
     })
-    .AddApplicationCommands();
+    .AddApplicationCommands()
+    .AddComponentInteractions<ButtonInteraction, ButtonInteractionContext>()
+    .AddComponentInteractions<StringMenuInteraction, StringMenuInteractionContext>()
+    .AddComponentInteractions<ModalInteraction, ModalInteractionContext>();
 
 // query cancelada se demorar mais de 2s
 services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(2)));

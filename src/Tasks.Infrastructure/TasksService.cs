@@ -21,6 +21,8 @@ file static class MapTaskItem
 
 public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskService
 {
+    private const short PageSize = 25;
+    
     private static string NotFoundTaskMsg(Guid taskId, ulong creatorId) =>
         $"A tarefa com id `{taskId}` pertencente a `{creatorId}` não foi encontrada. Verifique se ela realmente existe ou não foi excluída.";
     
@@ -31,7 +33,7 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
         if (creation is InvalidData invalid) return invalid;
 
         var taskItem = (TaskItem)creation.Value;
-
+ 
         return await runSafe.ExecuteAsync<Result<TaskItemDto, Error>>(
             async () =>
             {
@@ -42,7 +44,7 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
             }, ex => ex);
     }
 
-    public async Task<Result<TaskItemDto, Error>> FindByIdAsync(Guid taskId, ulong creatorId) => await runSafe.ExecuteAsync<Result<TaskItemDto, Error>>(async () =>
+    public Task<Result<TaskItemDto, Error>> FindByIdAsync(Guid taskId, ulong creatorId) => runSafe.ExecuteAsync<Result<TaskItemDto, Error>>(async () =>
         {
             var taskItem = await db.TaskItems
                 .AsNoTracking()
@@ -115,11 +117,10 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
         
         return new Unit();
     }, ex => ex);
-
-    public async Task<Result<IReadOnlyList<TaskItemDto>, Error>> GetAllUserTasksAsync(ulong creatorId, Guid? after) => await runSafe.ExecuteAsync<Result<IReadOnlyList<TaskItemDto>, Error>>(async () =>
+    
+    // pegar N itens + 1 é um truque pra saber se existe página antes ou após
+    public Task<Result<IReadOnlyList<TaskItemDto>, Error>> GetTasksAfterAsync(ulong creatorId, Guid? after) => runSafe.ExecuteAsync<Result<IReadOnlyList<TaskItemDto>, Error>>(async () =>
     {
-        const short pageSize = 25;
-
         var query = after.HasValue
             ? db.TaskItems.FromSql($"""SELECT *, xmin FROM "TaskItems" WHERE "Id" > {after.Value}""")
             : db.TaskItems;
@@ -128,9 +129,34 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
             .AsNoTracking()
             .Where(t => t.CreatorId == creatorId)
             .OrderBy(t => t.Id)
-            .Take(pageSize)
+            .Take(PageSize + 1)
             .ToListAsync();
 
         return itens.Select(t => t.ToDto()).ToList();
     }, ex => ex);
+
+    public Task<Result<IReadOnlyList<TaskItemDto>, Error>> GetTasksBeforeAsync(ulong creatorId, Guid? before) => runSafe.ExecuteAsync<Result<IReadOnlyList<TaskItemDto>, Error>>(async () =>
+        {
+            var query = before.HasValue
+                ? db.TaskItems.FromSql($"""SELECT *, xmin FROM "TaskItems" WHERE "Id" < {before.Value}""")
+                : db.TaskItems;
+
+            var itens = await query
+                .AsNoTracking()
+                .Where(t => t.CreatorId == creatorId)
+                .OrderByDescending(t => t.Id)
+                .Take(PageSize + 1)
+                .ToListAsync();
+
+            // lista invertida pra ficar no mesmo sentido da listagem com >
+            itens.Reverse();
+
+            return itens.Select(t => t.ToDto()).ToList();
+        }, ex => ex);
+
+    public Task<Result<int, Error>> GetTasksCount(ulong creatorId) => runSafe.ExecuteAsync<Result<int, Error>>(
+        async () => await db.TaskItems
+            .AsNoTracking()
+            .CountAsync(),
+        ex => ex);
 }

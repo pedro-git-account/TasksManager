@@ -3,7 +3,7 @@ using Tasks.Application.Interfaces;
 using Tasks.Domain;
 using Tasks.Domain.Common.Errors;
 using Tasks.Domain.Common.Results;
-using Tasks.Application.Tasks;
+using Tasks.Application.Types;
 
 namespace Tasks.Infrastructure;
 
@@ -21,7 +21,7 @@ file static class MapTaskItem
 
 public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskService
 {
-    private const short PageSize = 25;
+    public short PageSize => 25;
     
     private static string NotFoundTaskMsg(Guid taskId, ulong creatorId) =>
         $"A tarefa com id `{taskId}` pertencente a `{creatorId}` não foi encontrada. Verifique se ela realmente existe ou não foi excluída.";
@@ -119,7 +119,7 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
     }, ex => ex);
     
     // pegar N itens + 1 é um truque pra saber se existe página antes ou após
-    public Task<Result<IReadOnlyList<TaskItemDto>, Error>> GetTasksAfterAsync(ulong creatorId, Guid? after) => runSafe.ExecuteAsync<Result<IReadOnlyList<TaskItemDto>, Error>>(async () =>
+    public Task<Result<PageResult, Error>> GetTasksAfterAsync(ulong creatorId, Guid? after) => runSafe.ExecuteAsync<Result<PageResult, Error>>(async () =>
     {
         var query = after.HasValue
             ? db.TaskItems.FromSql($"""SELECT *, xmin FROM "TaskItems" WHERE "Id" > {after.Value}""")
@@ -132,10 +132,14 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
             .Take(PageSize + 1)
             .ToListAsync();
 
-        return itens.Select(t => t.ToDto()).ToList();
+        return new PageResult
+        {
+            TaskItems = [.. itens.Select(t => t.ToDto())],
+            HasMore = itens.Count > PageSize
+        };
     }, ex => ex);
 
-    public Task<Result<IReadOnlyList<TaskItemDto>, Error>> GetTasksBeforeAsync(ulong creatorId, Guid? before) => runSafe.ExecuteAsync<Result<IReadOnlyList<TaskItemDto>, Error>>(async () =>
+    public Task<Result<PageResult, Error>> GetTasksBeforeAsync(ulong creatorId, Guid? before) => runSafe.ExecuteAsync<Result<PageResult, Error>>(async () =>
         {
             var query = before.HasValue
                 ? db.TaskItems.FromSql($"""SELECT *, xmin FROM "TaskItems" WHERE "Id" < {before.Value}""")
@@ -151,12 +155,17 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
             // lista invertida pra ficar no mesmo sentido da listagem com >
             itens.Reverse();
 
-            return itens.Select(t => t.ToDto()).ToList();
+            return new PageResult
+            {
+                TaskItems = [.. itens.Select(t => t.ToDto())],
+                HasMore = itens.Count > PageSize
+            };
         }, ex => ex);
 
     public Task<Result<int, Error>> GetTasksCount(ulong creatorId) => runSafe.ExecuteAsync<Result<int, Error>>(
         async () => await db.TaskItems
             .AsNoTracking()
+            .Where(t => t.CreatorId == creatorId)
             .CountAsync(),
         ex => ex);
 }

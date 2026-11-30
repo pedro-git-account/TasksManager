@@ -1,6 +1,6 @@
 using NetCord;
 using NetCord.Rest;
-using Tasks.Application.Tasks;
+using Tasks.Application.Types;
 
 namespace Tasks.NetCord.Features.Tasks.Components;
 
@@ -10,7 +10,7 @@ internal static class TasksComponentGenerator
         .WithTitle($"Tarefas de {username}")
         .WithDescription("A partir do menu de seleção abaixo, você pode escolher uma tarefa para gerenciar.")
         .WithFooter(new EmbedFooterProperties()
-            .WithText($"Total de matérias: {totalCount}"));
+            .WithText($"Total de tarefas: {totalCount}"));
 
     internal static EmbedProperties WithoutTasksPanelEmbed() => new EmbedProperties()
         .WithDescription("Você não possui tarefas ainda, use o botão de criar abaixo para criar uma nova tarefa.");
@@ -35,17 +35,43 @@ internal static class TasksComponentGenerator
     
     internal static ButtonProperties NextPanelButton(ulong userId, Guid? afterThis, bool disabled) => new ButtonProperties(
         $"{TasksComponentsIds.PanelNextButtonId}:{userId}:{afterThis.ToString()}", "Continuar", ButtonStyle.Secondary).WithDisabled(disabled);
-
-    internal static ButtonProperties CreateTaskButton(ulong userId) =>
-        new ($"{TasksComponentsIds.CreateTaskButtonId}:{userId}", "Criar", ButtonStyle.Primary);
-
+    
     internal static ButtonProperties DeleteTaskButton(ulong userId, Guid? taskId) => new (
         $"{TasksComponentsIds.DeleteTaskButtonId}:{userId}:{taskId.ToString()}", "Excluir", ButtonStyle.Danger);
 
     internal static ButtonProperties UpdateTaskButton(ulong userId, Guid taskId) => new($"{TasksComponentsIds.UpdateTaskButtonId}:{userId}:{taskId.ToString()}", "Atualizar", ButtonStyle.Secondary);
+    
+    internal static ButtonProperties BackToPanelButton(ulong userId, Guid? beforeThisId, Guid? afterThisId) => new($"{TasksComponentsIds.BackToPanelButtonId}:{userId}:{beforeThisId.ToString()}:{afterThisId.ToString()}", "Voltar", ButtonStyle.Primary);
 
     internal static ModalProperties CreateTaskModal(ulong userId) => new(
         $"{TasksComponentsIds.CreateTaskModalid}:{userId}", "Criar Tarefa", [
             new LabelProperties("Descrição", new TextInputProperties(TasksComponentsIds.DescriptionInputId, TextInputStyle.Paragraph))
         ]);
+
+    internal static Action<MessageOptions> GeneratePanel(string username, ulong userId, int tasksCount,
+        TaskItemDto[] tasks, Guid? beforeThis, Guid? afterThis) => msg =>
+    {
+        msg.Embeds =
+        [
+            tasks.Length > 0
+                ? PanelEmbed(username, tasksCount)
+                : WithoutTasksPanelEmbed()
+        ];
+        msg.Components =
+        [
+            PanelSelectMenu(userId, tasks), new ActionRowProperties()
+                .WithComponents([
+                    BackPanelButton(userId, beforeThis, beforeThis == null),
+                    NextPanelButton(userId, afterThis, afterThis == null)
+                ])
+        ];
+    };
+
+    internal static Action<MessageOptions> InvalidIdMessage => msg =>
+    {
+        msg.Embeds = null;
+        msg.Components = null;
+        msg.Content =
+            "Ocorreu um erro interno inesperado ao lidar com o id dessa tarefa, o painel provavelmente deve ter algum problema interno, avise os administradores.";
+    };
 }

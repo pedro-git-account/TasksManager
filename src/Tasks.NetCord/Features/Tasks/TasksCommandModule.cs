@@ -1,8 +1,7 @@
-using System.Text;
 using NetCord.Rest;
 using NetCord.Services.ApplicationCommands;
 using Tasks.Application.Interfaces;
-using Tasks.Application.Tasks;
+using Tasks.Application.Types;
 using Tasks.Domain.Common.Results;
 using Tasks.NetCord.Features.Tasks.Components;
 
@@ -110,66 +109,66 @@ public sealed class TasksCommandModule(ITaskService taskService) : ApplicationCo
 
     // função e comando de listagem temporários
     
-    private static string TempFormat(IEnumerable<TaskItemDto> taskItemDtos)
-    {
-        var sb = new StringBuilder();
-
-        foreach (var taskItem in taskItemDtos)
-        {
-            sb.Append($"""
-                       Id: `{taskItem.Id}`
-                       Já foi feita: {(taskItem.IsDone ? "Sim" : "Não")}
-                       Descrição: {taskItem.Description}
-                       
-                       """);
-        }
-
-        return sb.ToString();
-    }
-
-    [SlashCommand("listar_tarefas", "Lista suas tarefas.")]
-    public async Task<string> ListTask(
-        [SlashCommandParameter(Name = "id", Description = "O id da tarefa.")]
-        string rawTaskId = "")
-    {
-        var taskId = Guid.Empty;
-        
-        if (rawTaskId != "" && !TryParseTaskId(rawTaskId, out taskId)) return InvalidTaskIdMessage;
-
-        Result<IReadOnlyList<TaskItemDto>, Error> list;
-        
-        if (rawTaskId == "") list = await taskService.GetTasksAfterAsync(Context.User.Id, null);
-        else list = await taskService.GetTasksAfterAsync(Context.User.Id, taskId);
-
-        return list switch
-        {
-            IReadOnlyList<TaskItemDto> { Count: 0 } => "Você não possui tarefas pra listar ou não há tarefas depois dessa.",
-            IReadOnlyList<TaskItemDto> taskItemDtos => TempFormat(taskItemDtos),
-            Error e => e.Message
-        };
-    }
-    
-    [SlashCommand("listar_tarefas_antes", "Lista suas tarefas antes de uma específa.")]
-    public async Task<string> ListTaskBefore(
-        [SlashCommandParameter(Name = "id", Description = "O id da tarefa.")]
-        string rawTaskId = "")
-    {
-        var taskId = Guid.Empty;
-        
-        if (rawTaskId != "" && !TryParseTaskId(rawTaskId, out taskId)) return InvalidTaskIdMessage;
-
-        Result<IReadOnlyList<TaskItemDto>, Error> list;
-        
-        if (rawTaskId == "") list = await taskService.GetTasksBeforeAsync(Context.User.Id, null);
-        else list = await taskService.GetTasksBeforeAsync(Context.User.Id, taskId);
-
-        return list switch
-        {
-            IReadOnlyList<TaskItemDto> { Count: 0 } => "Você não possui tarefas pra listar ou não há tarefas antes dessa.",
-            IReadOnlyList<TaskItemDto> taskItemDtos => TempFormat(taskItemDtos),
-            Error e => e.Message
-        };
-    }
+//     private static string TempFormat(IEnumerable<TaskItemDto> taskItemDtos)
+//     {
+//         var sb = new StringBuilder();
+//
+//         foreach (var taskItem in taskItemDtos)
+//         {
+//             sb.Append($"""
+//                        Id: `{taskItem.Id}`
+//                        Já foi feita: {(taskItem.IsDone ? "Sim" : "Não")}
+//                        Descrição: {taskItem.Description}
+//                        
+//                        """);
+//         }
+//
+//         return sb.ToString();
+//     }
+//
+//     [SlashCommand("listar_tarefas", "Lista suas tarefas.")]
+//     public async Task<string> ListTask(
+//         [SlashCommandParameter(Name = "id", Description = "O id da tarefa.")]
+//         string rawTaskId = "")
+//     {
+//         var taskId = Guid.Empty;
+//         
+//         if (rawTaskId != "" && !TryParseTaskId(rawTaskId, out taskId)) return InvalidTaskIdMessage;
+//
+//         Result<IReadOnlyList<TaskItemDto>, Error> list;
+//         
+//         if (rawTaskId == "") list = await taskService.GetTasksAfterAsync(Context.User.Id, null);
+//         else list = await taskService.GetTasksAfterAsync(Context.User.Id, taskId);
+//
+//         return list switch
+//         {
+//             IReadOnlyList<TaskItemDto> { Count: 0 } => "Você não possui tarefas pra listar ou não há tarefas depois dessa.",
+//             IReadOnlyList<TaskItemDto> taskItemDtos => TempFormat(taskItemDtos),
+//             Error e => e.Message
+//         };
+//     }
+//     
+//     [SlashCommand("listar_tarefas_antes", "Lista suas tarefas antes de uma específa.")]
+//     public async Task<string> ListTaskBefore(
+//         [SlashCommandParameter(Name = "id", Description = "O id da tarefa.")]
+//         string rawTaskId = "")
+//     {
+//         var taskId = Guid.Empty;
+//         
+//         if (rawTaskId != "" && !TryParseTaskId(rawTaskId, out taskId)) return InvalidTaskIdMessage;
+//
+//         Result<IReadOnlyList<TaskItemDto>, Error> list;
+//         
+//         if (rawTaskId == "") list = await taskService.GetTasksBeforeAsync(Context.User.Id, null);
+//         else list = await taskService.GetTasksBeforeAsync(Context.User.Id, taskId);
+//
+//         return list switch
+//         {
+//             IReadOnlyList<TaskItemDto> { Count: 0 } => "Você não possui tarefas pra listar ou não há tarefas antes dessa.",
+//             IReadOnlyList<TaskItemDto> taskItemDtos => TempFormat(taskItemDtos),
+//             Error e => e.Message
+//         };
+//     }
     
     // algum dia o painel real fica pronto T-T
 
@@ -196,24 +195,10 @@ public sealed class TasksCommandModule(ITaskService taskService) : ApplicationCo
             return;
         }
 
-        TaskItemDto[] tasks = [.. (IReadOnlyList<TaskItemDto>)takeTasks.Value];
+        var pageResult = (PageResult)takeTasks.Value;
         var tasksCount = (int)takeTasksCount.Value;
-
-        await ModifyResponseAsync(msg =>
-        {
-            msg.Embeds =
-            [
-                tasks.Length > 0
-                    ? TasksComponentGenerator.PanelEmbed(Context.User.Username, tasksCount)
-                    : TasksComponentGenerator.WithoutTasksPanelEmbed()
-            ];
-            msg.Components = [TasksComponentGenerator.PanelSelectMenu(userId, tasks), new ActionRowProperties()
-                .WithComponents([
-                    TasksComponentGenerator.BackPanelButton(userId, null, true),
-                    TasksComponentGenerator.CreateTaskButton(userId),
-                    tasks.Length > 25 ? TasksComponentGenerator.NextPanelButton(userId, tasks.Last().Id, false) : TasksComponentGenerator.NextPanelButton(userId, null, true)
-                ])];
-        });
+        
+        await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(Context.User.Username, userId, tasksCount, [.. pageResult.TaskItems], null, pageResult.HasMore ? pageResult.TaskItems[^2].Id : null));
     }
 
     [SlashCommand("criar_tarefa_random", "comando temporário pra criar tarefas")]

@@ -1,6 +1,6 @@
 using Tasks.Domain;
 
-namespace Tasks.Application.Tasks;
+namespace Tasks.Application.Types;
 
 public sealed record TaskItemDto
 {

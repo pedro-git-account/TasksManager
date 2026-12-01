@@ -48,7 +48,11 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
             return;
         }
 
-        await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(Context.User.Username, userId, (int)takeTasksCount.Value, [.. pageResult.TaskItems], pageResult.TaskItems[0].Id, pageResult.HasMore ? pageResult.TaskItems[^2].Id : null));
+        await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(
+            Context.User.Username, userId, (int)takeTasksCount.Value,
+            [.. pageResult.TaskItems],
+            pageResult.PreviousCursor,
+            pageResult.NextCursor));
     }
 
     [ComponentInteraction(TasksComponentsIds.PanelBackButtonId)]
@@ -91,12 +95,10 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
             return;
         }
         
-        var taskItems = pageResult.TaskItems;
-
-        var tasks = taskItems.Count > taskService.PageSize
-            ? taskItems.Skip(1).ToArray()
-            : taskItems.ToArray();
-        
-        await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(Context.User.Username, userId, (int)takeTasksCount.Value, tasks, pageResult.HasMore ? pageResult.TaskItems[1].Id : null, tasks[^1].Id));
+        await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(
+            Context.User.Username, userId, (int)takeTasksCount.Value,
+            [.. pageResult.TaskItems],
+            pageResult.PreviousCursor,
+            pageResult.NextCursor));
     }
 }

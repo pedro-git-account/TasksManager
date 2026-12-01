@@ -131,11 +131,13 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
             .OrderBy(t => t.Id)
             .Take(PageSize + 1)
             .ToListAsync();
-
+        
         return new PageResult
         {
-            TaskItems = [.. itens.Select(t => t.ToDto())],
-            HasMore = itens.Count > PageSize
+            TaskItems = itens.Count > PageSize ? itens.SkipLast(1).Select(t => t.ToDto()).ToArray() : itens.Select(t => t.ToDto()).ToArray(),
+            HasMore = itens.Count > PageSize,
+            PreviousCursor = itens.Count > 0 ? itens.First().Id : null,
+            NextCursor = itens.Count > PageSize ? itens[^2].Id : null
         };
     }, ex => ex);
 
@@ -157,8 +159,10 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
 
             return new PageResult
             {
-                TaskItems = [.. itens.Select(t => t.ToDto())],
-                HasMore = itens.Count > PageSize
+                TaskItems = itens.Count > PageSize ? itens.Skip(1).Select(t => t.ToDto()).ToArray() : itens.Select(t => t.ToDto()).ToArray(),
+                HasMore = itens.Count > PageSize,
+                PreviousCursor = itens.Count > PageSize ? itens[1].Id : null,
+                NextCursor = itens.Count > 0 ? itens[^1].Id : null
             };
         }, ex => ex);
 

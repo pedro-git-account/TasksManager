@@ -198,7 +198,11 @@ public sealed class TasksCommandModule(ITaskService taskService) : ApplicationCo
         var pageResult = (PageResult)takeTasks.Value;
         var tasksCount = (int)takeTasksCount.Value;
         
-        await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(Context.User.Username, userId, tasksCount, [.. pageResult.TaskItems], null, pageResult.HasMore ? pageResult.TaskItems[^2].Id : null));
+        await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(
+            Context.User.Username, userId, tasksCount,
+            [.. pageResult.TaskItems],
+            null,
+            pageResult.NextCursor));
     }
 
     [SlashCommand("criar_tarefa_random", "comando temporário pra criar tarefas")]

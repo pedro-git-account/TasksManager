@@ -8,9 +8,9 @@ internal static class TasksComponentsIds
     // botões
     internal const string PanelBackButtonId = "backBtn";
     internal const string PanelNextButtonId = "nextBtn";
+    internal const string CompleteTaskButtonId = "completeBtn";
     internal const string UpdateTaskButtonId = "updateBtn";
     internal const string DeleteTaskButtonId = "deleteBtn";
-    internal const string BackToPanelButtonId = "backPnl";
     
     // modais
     internal const string CreateTaskModalid = "createModal";

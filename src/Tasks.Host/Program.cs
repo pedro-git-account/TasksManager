@@ -9,7 +9,6 @@ using Serilog;
 using Tasks.Infrastructure;
 using Tasks.NetCord.Features.Tasks;
 using Tasks.Application.Interfaces;
-using Tasks.NetCord.Features.Tasks.Components;
 
 DotNetEnv.Env.Load();
 

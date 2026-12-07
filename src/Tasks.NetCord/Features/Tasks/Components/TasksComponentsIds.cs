@@ -15,4 +15,7 @@ internal static class TasksComponentsIds
     // modais
     internal const string CreateTaskModalid = "createModal";
     internal const string DescriptionInputId = "descInput";
+
+    internal const string UpdateTaskModalId = "updatedModal";
+    internal const string UpdateDescriptionInputid = "descUpdateInput";
 }

@@ -2,8 +2,6 @@ using NetCord;
 using NetCord.Rest;
 using NetCord.Services.ComponentInteractions;
 using Tasks.Application.Interfaces;
-using Tasks.Application.Types;
-using Tasks.Domain.Common.Results;
 
 namespace Tasks.NetCord.Features.Tasks.Components;
 
@@ -22,15 +20,13 @@ public sealed class TasksMenu(ITaskService taskService) : ComponentInteractionMo
             return;
         }
 
-        var findTask = await taskService.FindByIdAsync(selectedId, Context.User.Id);
+        var findResult = await taskService.FindByIdAsync(selectedId, Context.User.Id);
 
-        if (findTask is Error e)
+        if (!findResult.TryGetResult(out var taskItem, out var findError))
         {
-            await FollowupAsync(new InteractionMessageProperties().WithContent(e.Message));
+            await FollowupAsync(new InteractionMessageProperties().WithContent(findError.Message));
             return;
         }
-
-        var taskItem = (TaskItemDto)findTask.Value;
 
         await FollowupAsync(new InteractionMessageProperties().WithEmbeds([
                 TasksComponentGenerator.TaskEmbed(taskItem, Context.User.Username)
@@ -38,7 +34,7 @@ public sealed class TasksMenu(ITaskService taskService) : ComponentInteractionMo
             .WithComponents([
                 new ActionRowProperties([
                     TasksComponentGenerator.CompleteTaskButton(taskItem.Id),
-                    TasksComponentGenerator.UpdateTaskButton(Context.User.Id, taskItem.Id, taskItem.Version),
+                    TasksComponentGenerator.UpdateTaskButton(taskItem.Id, taskItem.Version),
                     TasksComponentGenerator.DeleteTaskButton(Context.User.Id, taskItem.Id)
                 ])
             ])

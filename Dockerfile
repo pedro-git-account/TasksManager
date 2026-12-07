@@ -10,4 +10,5 @@ RUN dotnet publish src/Tasks.Host/Tasks.Host.csproj -c Release -o /app/publish
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /app/publish .
+USER $APP_UID
 ENTRYPOINT ["dotnet", "TasksManager.dll"]

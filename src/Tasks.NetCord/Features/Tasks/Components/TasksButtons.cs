@@ -2,8 +2,7 @@ using NetCord;
 using NetCord.Rest;
 using NetCord.Services.ComponentInteractions;
 using Tasks.Application.Interfaces;
-using Tasks.Application.Types;
-using Tasks.Domain.Common.Results;
+using Tasks.Domain;
 
 namespace Tasks.NetCord.Features.Tasks.Components;
 
@@ -16,21 +15,19 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
         
         if (!Guid.TryParse(rawGuid, out var afterThisId))
         {
-            await ModifyResponseAsync(TasksComponentGenerator.InvalidIdMessage);
+            await ModifyResponseAsync(TasksComponentGenerator.InvalidIdMessageOptions);
             return;
         }
 
-        var takeTasksAfter = await taskService.GetTasksAfterAsync(userId, afterThisId);
+        var pageResult = await taskService.GetTasksAfterAsync(userId, afterThisId);
 
-        if (takeTasksAfter is Error e)
+        if (!pageResult.TryGetResult(out var page, out var pageError))
         {
-            await ModifyResponseAsync(msg => msg.Content = e.Message);
+            await ModifyResponseAsync(msg => msg.Content = pageError.Message);
             return;
         }
-        
-        var pageResult = (PageResult)takeTasksAfter.Value;
 
-        if (pageResult.TaskItems.Count < 1)
+        if (page.TaskItems.Count < 1)
         {
             await ModifyResponseAsync(msg =>
             {
@@ -41,19 +38,19 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
             return;
         }
 
-        var takeTasksCount = await taskService.GetTasksCount(userId);
+        var countResult = await taskService.GetTasksCount(userId);
 
-        if (takeTasksCount is Error e2)
+        if (!countResult.TryGetResult(out var tasksCount, out var countError))
         {
-            await ModifyResponseAsync(msg => msg.Content = e2.Message);
+            await ModifyResponseAsync(msg => msg.Content = countError.Message);
             return;
         }
 
         await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(
-            Context.User.Username, userId, (int)takeTasksCount.Value,
-            [.. pageResult.TaskItems],
-            pageResult.PreviousCursor,
-            pageResult.NextCursor));
+            Context.User.Username, userId, tasksCount,
+            [.. page.TaskItems],
+            page.PreviousCursor,
+            page.NextCursor));
     }
 
     [ComponentInteraction(TasksComponentsIds.PanelBackButtonId)]
@@ -63,21 +60,19 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
         
         if (!Guid.TryParse(rawGuid, out var beforeThisId))
         {
-            await ModifyResponseAsync(TasksComponentGenerator.InvalidIdMessage);
+            await ModifyResponseAsync(TasksComponentGenerator.InvalidIdMessageOptions);
             return;
         }
 
-        var takeTasksBefore = await taskService.GetTasksBeforeAsync(userId, beforeThisId);
+        var pageResult = await taskService.GetTasksBeforeAsync(userId, beforeThisId);
         
-        if (takeTasksBefore is Error e)
+        if (!pageResult.TryGetResult(out var page, out var pageError))
         {
-            await ModifyResponseAsync(msg => msg.Content = e.Message);
+            await ModifyResponseAsync(msg => msg.Content = pageError.Message);
             return;
         }
-        
-        var pageResult = (PageResult)takeTasksBefore.Value;
 
-        if (pageResult.TaskItems.Count < 1)
+        if (page.TaskItems.Count < 1)
         {
             await ModifyResponseAsync(msg =>
             {
@@ -88,19 +83,19 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
             return;
         }
 
-        var takeTasksCount = await taskService.GetTasksCount(userId);
+        var countResult = await taskService.GetTasksCount(userId);
 
-        if (takeTasksCount is Error e2)
+        if (!countResult.TryGetResult(out var tasksCount, out var countError))
         {
-            await ModifyResponseAsync(msg => msg.Content = e2.Message);
+            await ModifyResponseAsync(msg => msg.Content = countError.Message);
             return;
         }
         
         await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(
-            Context.User.Username, userId, (int)takeTasksCount.Value,
-            [.. pageResult.TaskItems],
-            pageResult.PreviousCursor,
-            pageResult.NextCursor));
+            Context.User.Username, userId, tasksCount,
+            [.. page.TaskItems],
+            page.PreviousCursor,
+            page.NextCursor));
     }
 
     [ComponentInteraction(TasksComponentsIds.CompleteTaskButtonId)]
@@ -110,52 +105,50 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
         
         if (!Guid.TryParse(rawGuid, out var taskId))
         {
-            await ModifyResponseAsync(TasksComponentGenerator.InvalidIdMessage);
+            await ModifyResponseAsync(TasksComponentGenerator.InvalidIdMessageOptions);
             return;
         }
 
         var userId = Context.User.Id;
 
-        var completeTask = await taskService.CompleteAsync(taskId, userId);
+        var completeResult = await taskService.CompleteAsync(taskId, userId);
 
-        if (completeTask is Error e)
+        if (!completeResult.TryGetResult(out _, out var completeError))
         {
             await FollowupAsync(new InteractionMessageProperties()
-                .WithContent(e.Message)
+                .WithContent(completeError.Message)
                 .WithFlags(MessageFlags.Ephemeral));
             return;
         }
 
-        var findTask = await taskService.FindByIdAsync(taskId, Context.User.Id);
+        var findResult = await taskService.FindByIdAsync(taskId, userId);
 
-        if (findTask is Error e2)
+        if (!findResult.TryGetResult(out var updatedTask, out var findError))
         {
             await FollowupAsync(new InteractionMessageProperties()
-                .WithContent($"A tarefa foi completa, mas ocorreu um erro ao buscar ela novamente para atualizar a mensagem: {e2.Message}")
+                .WithContent($"A tarefa foi completa, mas ocorreu um erro ao buscar ela novamente para atualizar a mensagem: {findError.Message}")
                 .WithFlags(MessageFlags.Ephemeral));
             return;
         }
-
-        var updatedTask = (TaskItemDto)findTask.Value;
         
-        await ModifyResponseAsync(msg =>
-        {
-            msg.Embeds =
-            [
-                TasksComponentGenerator.TaskEmbed(updatedTask, Context.User.Username)
-            ];
-            msg.Components =
-            [
-                new ActionRowProperties([
-                    TasksComponentGenerator.CompleteTaskButton(updatedTask.Id),
-                    TasksComponentGenerator.UpdateTaskButton(userId, updatedTask.Id, updatedTask.Version),
-                    TasksComponentGenerator.DeleteTaskButton(userId, updatedTask.Id)
-                ])
-            ];
-        });
+        await ModifyResponseAsync(TasksComponentGenerator.GenerateTaskView(userId, Context.User.Username, updatedTask));
 
         await FollowupAsync(new InteractionMessageProperties()
             .WithContent("Tarefa completa.")
             .WithFlags(MessageFlags.Ephemeral));
+    }
+
+    [ComponentInteraction(TasksComponentsIds.UpdateTaskButtonId)]
+    public async Task UpdateTaskButton(string rawGuid, uint taskVersion)
+    {
+        if (!Guid.TryParse(rawGuid, out var taskId))
+        {
+            await RespondAsync(InteractionCallback.Message(TasksComponentGenerator.InvalidIdMessage));
+            return;
+        }
+
+        await RespondAsync(InteractionCallback.Modal(
+            TasksComponentGenerator.UpdateTaskModal(taskId, new RowVersion(taskVersion))
+            ));
     }
 }

@@ -2,8 +2,6 @@ using NetCord;
 using NetCord.Rest;
 using NetCord.Services.ApplicationCommands;
 using Tasks.Application.Interfaces;
-using Tasks.Application.Types;
-using Tasks.Domain.Common.Results;
 using Tasks.NetCord.Features.Tasks.Components;
 
 namespace Tasks.NetCord.Features.Tasks;
@@ -17,40 +15,39 @@ public sealed class TasksCommandModule(ITaskService taskService) : ApplicationCo
 
         var userId = Context.User.Id;
 
-        var takeTasks = await taskService.GetTasksAfterAsync(userId, null);
+        var pageResult = await taskService.GetTasksAfterAsync(userId, null);
 
-        if (takeTasks is Error e)
+        if (!pageResult.TryGetResult(out var page, out var pageError))
         {
-            await ModifyResponseAsync(msg => msg.Content = e.Message);
+            await ModifyResponseAsync(msg => msg.Content = pageError.Message);
             return;
         }
 
-        var takeTasksCount = await taskService.GetTasksCount(userId);
+        var countResult = await taskService.GetTasksCount(userId);
 
-        if (takeTasksCount is Error e2)
+        if (!countResult.TryGetResult(out var tasksCount, out var countError))
         {
-            await ModifyResponseAsync(msg => msg.Content = e2.Message);
+            await ModifyResponseAsync(msg => msg.Content = countError.Message);
             return;
         }
 
-        var pageResult = (PageResult)takeTasks.Value;
-        var tasksCount = (int)takeTasksCount.Value;
-        
         await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(
             Context.User.Username, userId, tasksCount,
-            [.. pageResult.TaskItems],
+            [.. page.TaskItems],
             null,
-            pageResult.NextCursor));
+            page.NextCursor));
     }
-
+    
     [SlashCommand("criar_tarefa_random", "comando temporário pra criar tarefas")]
-    public async Task<string> Abcd()
+    public async Task Abcd()
     {
+        await RespondAsync(InteractionCallback.DeferredMessage());
+        
         for (var i = 1; i <= 30; i++)
         {
             await taskService.CreateAsync(Context.User.Id, $"tarefa {i}");
         }
 
-        return "criei";
+        await FollowupAsync("Criei 30 tarefas.");
     }
 }

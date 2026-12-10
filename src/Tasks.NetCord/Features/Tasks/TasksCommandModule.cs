@@ -37,17 +37,7 @@ public sealed class TasksCommandModule(ITaskService taskService) : ApplicationCo
             null,
             page.NextCursor));
     }
-    
-    [SlashCommand("criar_tarefa_random", "comando temporário pra criar tarefas")]
-    public async Task Abcd()
-    {
-        await RespondAsync(InteractionCallback.DeferredMessage());
-        
-        for (var i = 1; i <= 30; i++)
-        {
-            await taskService.CreateAsync(Context.User.Id, $"tarefa {i}");
-        }
 
-        await FollowupAsync("Criei 30 tarefas.");
-    }
+    [SlashCommand("criar_tarefa", "Cria uma tarefa associada a você.")]
+    public InteractionCallbackProperties CreateTask() => InteractionCallback.Modal(TasksComponentGenerator.CreateTaskModal(Context.User.Id));
 }

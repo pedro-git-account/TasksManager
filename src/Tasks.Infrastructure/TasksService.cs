@@ -24,7 +24,7 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
     public short PageSize => 25;
     
     private static string NotFoundTaskMsg(Guid taskId, ulong creatorId) =>
-        $"A tarefa com id `{taskId}` pertencente a `{creatorId}` não foi encontrada. Verifique se ela realmente existe ou não foi excluída.";
+        $"A tarefa com id `{taskId}` pertencente ao usuário com id `{creatorId}` não foi encontrada. Verifique se ela realmente existe ou não foi excluída.";
     
     public async Task<Result<TaskItemDto, Error>> CreateAsync(ulong creatorId, string description)
     {
@@ -131,12 +131,17 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
             .OrderBy(t => t.Id)
             .Take(PageSize + 1)
             .ToListAsync();
+
+        Guid? previousCursor;
+
+        if (after is null) previousCursor = null;
+        else previousCursor = itens.Count > 0 ? itens.First().Id : null;
         
         return new PageResult
         {
             TaskItems = itens.Count > PageSize ? itens.SkipLast(1).Select(t => t.ToDto()).ToArray() : itens.Select(t => t.ToDto()).ToArray(),
             HasMore = itens.Count > PageSize,
-            PreviousCursor = itens.Count > 0 ? itens.First().Id : null,
+            PreviousCursor = previousCursor,
             NextCursor = itens.Count > PageSize ? itens[^2].Id : null
         };
     }, ex => ex);
@@ -157,12 +162,17 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
             // lista invertida pra ficar no mesmo sentido da listagem com >
             itens.Reverse();
 
+            Guid? nextCursor;
+
+            if (before is null) nextCursor = null;
+            else nextCursor = itens.Count > 0 ? itens[^1].Id : null;
+
             return new PageResult
             {
                 TaskItems = itens.Count > PageSize ? itens.Skip(1).Select(t => t.ToDto()).ToArray() : itens.Select(t => t.ToDto()).ToArray(),
                 HasMore = itens.Count > PageSize,
                 PreviousCursor = itens.Count > PageSize ? itens[1].Id : null,
-                NextCursor = itens.Count > 0 ? itens[^1].Id : null
+                NextCursor = nextCursor
             };
         }, ex => ex);
 

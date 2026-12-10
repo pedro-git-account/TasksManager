@@ -47,4 +47,36 @@ public sealed class TasksModal(ITaskService taskService) : ComponentInteractionM
             .WithContent("Tarefa atualizada.")
             .WithFlags(MessageFlags.Ephemeral));
     }
+
+    [ComponentInteraction(TasksComponentsIds.CreateTaskModalid)]
+    public async Task CreateTaskModal()
+    {
+        await RespondAsync(InteractionCallback.DeferredMessage(MessageFlags.Ephemeral));
+        
+        var description = Context.Components
+            .OfType<Label>()
+            .Select(label => label.Component)
+            .OfType<TextInput>()
+            .Select(input => input.Value)
+            .First();
+
+        var result = await taskService.CreateAsync(Context.User.Id, description);
+
+        if (!result.TryGetResult(out var task, out var error))
+        {
+            await FollowupAsync(new InteractionMessageProperties()
+                .WithContent(error.Message)
+                .WithFlags(MessageFlags.Ephemeral));
+            return;
+        }
+
+        await FollowupAsync(new InteractionMessageProperties()
+            .WithContent($"""
+                          Tarefa criada com sucesso.
+                          
+                          Id: `{task.Id}`
+                          Descrição: `{task.Description}`
+                          """)
+            .WithFlags(MessageFlags.Ephemeral));
+    }
 }

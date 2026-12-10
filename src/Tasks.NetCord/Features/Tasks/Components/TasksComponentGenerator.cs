@@ -56,8 +56,8 @@ internal static class TasksComponentGenerator
     internal static ButtonProperties CompleteTaskButton(Guid taskId) => new(
         $"{TasksComponentsIds.CompleteTaskButtonId}:{taskId.ToString()}", "Completar Tarefa", ButtonStyle.Success);
 
-    internal static ButtonProperties DeleteTaskButton(ulong userId, Guid taskId) => new(
-        $"{TasksComponentsIds.DeleteTaskButtonId}:{userId}:{taskId.ToString()}", "Excluir", ButtonStyle.Danger);
+    internal static ButtonProperties DeleteTaskButton(Guid taskId) => new(
+        $"{TasksComponentsIds.DeleteTaskButtonId}:{taskId.ToString()}", "Excluir", ButtonStyle.Danger);
 
     internal static ButtonProperties UpdateTaskButton(Guid taskId, RowVersion version) => new(
         $"{TasksComponentsIds.UpdateTaskButtonId}:{taskId.ToString()}:{version.Value}", "Atualizar",
@@ -95,7 +95,7 @@ internal static class TasksComponentGenerator
             new ActionRowProperties([
                 CompleteTaskButton(updatedTask.Id),
                 UpdateTaskButton(updatedTask.Id, updatedTask.Version),
-                DeleteTaskButton(userId, updatedTask.Id)
+                DeleteTaskButton(updatedTask.Id)
             ])
         ];
     };

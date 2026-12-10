@@ -10,13 +10,15 @@ public sealed class TasksMenu(ITaskService taskService) : ComponentInteractionMo
     [ComponentInteraction(TasksComponentsIds.TasksSelectMenuId)]
     public async Task TaskSelectMenu()
     {
-        await RespondAsync(InteractionCallback.DeferredMessage(MessageFlags.Ephemeral));
+        await RespondAsync(InteractionCallback.DeferredModifyMessage);
         
         var selectedTask = Context.SelectedValues[0];
 
         if (!Guid.TryParse(selectedTask, out var selectedId))
         {
-            await FollowupAsync(new InteractionMessageProperties().WithContent("Tarefa não encontrada."));
+            await FollowupAsync(new InteractionMessageProperties()
+                .WithContent("Tarefa não encontrada.")
+                .WithFlags(MessageFlags.Ephemeral));
             return;
         }
 
@@ -24,20 +26,27 @@ public sealed class TasksMenu(ITaskService taskService) : ComponentInteractionMo
 
         if (!findResult.TryGetResult(out var taskItem, out var findError))
         {
-            await FollowupAsync(new InteractionMessageProperties().WithContent(findError.Message));
+            await FollowupAsync(new InteractionMessageProperties()
+                .WithContent(findError.Message)
+                .WithFlags(MessageFlags.Ephemeral));
             return;
         }
 
-        await FollowupAsync(new InteractionMessageProperties().WithEmbeds([
+        await FollowupAsync(new InteractionMessageProperties()
+            .WithEmbeds([
                 TasksComponentGenerator.TaskEmbed(taskItem, Context.User.Username)
             ])
             .WithComponents([
                 new ActionRowProperties([
                     TasksComponentGenerator.CompleteTaskButton(taskItem.Id),
                     TasksComponentGenerator.UpdateTaskButton(taskItem.Id, taskItem.Version),
-                    TasksComponentGenerator.DeleteTaskButton(Context.User.Id, taskItem.Id)
+                    TasksComponentGenerator.DeleteTaskButton(taskItem.Id)
                 ])
             ])
+            .WithFlags(MessageFlags.Ephemeral)
         );
+
+        // "\u200B" = zero-width space, a mensagem precisa ser atualizada pois no Discord a seleção no menu fica "travada" e o usuário não consegue clicar na mesma opção duas vezes, então o conteúdo é re-renderizado, limpando o componente
+        await ModifyResponseAsync(msg => msg.Content = "\u200B");
     }
 }

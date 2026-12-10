@@ -151,4 +151,33 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
             TasksComponentGenerator.UpdateTaskModal(taskId, new RowVersion(taskVersion))
             ));
     }
+
+    [ComponentInteraction(TasksComponentsIds.DeleteTaskButtonId)]
+    public async Task DeleteTaskButton(string rawGuid)
+    {
+        await RespondAsync(InteractionCallback.DeferredModifyMessage);
+        
+        if (!Guid.TryParse(rawGuid, out var taskId))
+        {
+            await FollowupAsync(new InteractionMessageProperties()
+                .WithContent(TasksComponentGenerator.InvalidIdMessage)
+                .WithFlags(MessageFlags.Ephemeral));
+            return;
+        }
+
+        var result = await taskService.DeleteAsync(taskId, Context.User.Id);
+
+        if (!result.TryGetResult(out _, out var error))
+        {
+            await FollowupAsync(new InteractionMessageProperties()
+                .WithContent(error.Message)
+                .WithFlags(MessageFlags.Ephemeral));
+            return;
+        }
+
+        await ModifyResponseAsync(msg =>
+        {
+            msg.Content = "Tarefa exclúida.";
+        });
+    }
 }

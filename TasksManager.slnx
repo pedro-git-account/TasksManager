@@ -3,7 +3,6 @@
     <Project Path="src/Tasks.Application/Tasks.Application.csproj" />
     <Project Path="src/Tasks.Domain/Tasks.Domain.csproj" />
     <Project Path="src/Tasks.Host/Tasks.Host.csproj" />
-    <Project Path="src\Tasks.Api\Tasks.Api.csproj" />
     <Project Path="src\Tasks.Infrastructure\Tasks.Infrastructure.csproj" />
     <Project Path="src\Tasks.NetCord\Tasks.NetCord.csproj" />
   </Folder>

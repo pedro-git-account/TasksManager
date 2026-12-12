@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using NetCord;
 using NetCord.Hosting.Gateway;
@@ -6,6 +7,7 @@ using NetCord.Hosting.Services.ApplicationCommands;
 using NetCord.Hosting.Services.ComponentInteractions;
 using NetCord.Services.ComponentInteractions;
 using Serilog;
+using Tasks.Api.Features.Login;
 using Tasks.Infrastructure;
 using Tasks.NetCord.Features.Tasks;
 using Tasks.Application.Interfaces;
@@ -14,6 +16,9 @@ using Tasks.NetCord.Features.Handlers;
 DotNetEnv.Env.Load();
 
 const string botTokenEnvVarName = "Discord:Token";
+const string discordSecretEnvVarName = "Discord:ClientSecret";
+const string discordClientIdEnvVarName = "Discord:ClientId";
+const string frontendUrlEnvVarName = "Frontend:Url";
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -32,9 +37,26 @@ services.AddSerilog((_, loggerConfig) => loggerConfig
 
 
 var botToken = config[botTokenEnvVarName];
+var discordClientSecret = config[discordSecretEnvVarName];
+var discordClientId = config[discordClientIdEnvVarName];
 var connectionString = config.GetConnectionString("Default");
+var frontendUrl = config[frontendUrlEnvVarName];
 
-if (string.IsNullOrWhiteSpace(botToken) || string.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException("Impossível iniciar. Alguma variável de ambiente como token do bot ou a connection string default é nula ou vazia.");
+if (string.IsNullOrWhiteSpace(botToken) 
+    || string.IsNullOrWhiteSpace(discordClientSecret)
+    || string.IsNullOrWhiteSpace(discordClientId)
+    || string.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException("Impossível iniciar. Alguma variável de ambiente é nula ou vazia.");
+
+// query cancelada se demorar mais de 2s
+services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(2)));
+
+services
+    .AddScoped<DbHealth>()
+    .AddScoped<ITaskService, TasksService>();
+
+services
+    .AddOptions<FrontendOptions>()
+    .Configure(options => options.Url = frontendUrl ?? "");
 
 services
     .AddDiscordGateway(options =>
@@ -58,13 +80,49 @@ services
         options.ResultHandler = new ComponentsResultHandler<ModalInteractionContext>();
     });
 
-// query cancelada se demorar mais de 2s
-services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(2)));
-
 services
-    .AddScoped<DbHealth>()
-    .AddScoped<ITaskService, TasksService>();
-    
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.SameSite = SameSiteMode.Lax;
+
+        options.Events.OnRedirectToLogin = ctx =>
+        {
+            ctx.Response.StatusCode = 401;
+            return Task.CompletedTask;
+        };
+
+        options.Events.OnRedirectToAccessDenied = ctx =>
+        {
+            ctx.Response.StatusCode = 403;
+            return Task.CompletedTask;
+        };
+    })
+    .AddDiscord(options =>
+    {
+        options.ClientSecret = discordClientSecret;
+        options.ClientId = discordClientId;
+
+        options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+        options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    });
+
+services.AddAuthorization();
+
+if (!string.IsNullOrWhiteSpace(frontendUrl))
+{
+    services.AddCors(options => options
+        .AddDefaultPolicy(policy => policy
+            .WithOrigins(frontendUrl)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials()
+        )
+    );
+}
+
+services.AddControllers();
+
 var host = builder.Build();
 
 using (var scope = host.Services.CreateScope())
@@ -75,5 +133,11 @@ using (var scope = host.Services.CreateScope())
 }
 
 host.AddModules(typeof(TasksCommandModule).Assembly);
+host.MapControllers();
+
+if (!string.IsNullOrWhiteSpace(frontendUrl)) host.UseCors();
+
+host.UseAuthentication();
+host.UseAuthorization();
 
 await host.RunAsync();

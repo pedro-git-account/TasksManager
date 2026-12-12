@@ -167,7 +167,7 @@ public sealed class TasksService(AppDbContext db) : ITaskService
         };
     }
 
-    public Task<int> GetTasksCount(ulong creatorId) => db.TaskItems
+    public Task<int> GetTasksCountAsync(ulong creatorId) => db.TaskItems
         .AsNoTracking()
         .Where(t => t.CreatorId == creatorId)
         .CountAsync();

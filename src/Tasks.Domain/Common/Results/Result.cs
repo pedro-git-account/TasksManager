@@ -40,4 +40,9 @@ public sealed class Result<T, TError> : IUnion
 
         return false;
     }
+
+    public T UnwrapResultOrThrow() =>
+        Value is T value
+            ? value
+            : throw new InvalidOperationException($"Unwrap chamado em um Result com erro: {Value}");
 }

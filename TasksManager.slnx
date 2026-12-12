@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Tasks.Api/Tasks.Api.csproj" />
     <Project Path="src/Tasks.Application/Tasks.Application.csproj" />
     <Project Path="src/Tasks.Domain/Tasks.Domain.csproj" />
     <Project Path="src/Tasks.Host/Tasks.Host.csproj" />

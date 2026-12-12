@@ -32,7 +32,7 @@ public sealed class TasksService(AppDbContext db, RunSafe runSafe) : ITaskServic
 
         if (creation is InvalidData invalid) return invalid;
 
-        var taskItem = (TaskItem)creation.Value;
+        var taskItem = creation.UnwrapResultOrThrow();
  
         return await runSafe.ExecuteAsync<Result<TaskItemDto, Error>>(
             async () =>

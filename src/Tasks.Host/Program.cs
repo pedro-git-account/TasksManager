@@ -9,6 +9,7 @@ using Serilog;
 using Tasks.Infrastructure;
 using Tasks.NetCord.Features.Tasks;
 using Tasks.Application.Interfaces;
+using Tasks.NetCord.Features.Handlers;
 
 DotNetEnv.Env.Load();
 
@@ -40,16 +41,27 @@ services
     {
         options.Token = botToken;
     })
-    .AddApplicationCommands()
-    .AddComponentInteractions<ButtonInteraction, ButtonInteractionContext>()
-    .AddComponentInteractions<StringMenuInteraction, StringMenuInteractionContext>()
-    .AddComponentInteractions<ModalInteraction, ModalInteractionContext>();
+    .AddApplicationCommands(options =>
+    {
+        options.ResultHandler = new SlashCommandsResultHandler();
+    })
+    .AddComponentInteractions<ButtonInteraction, ButtonInteractionContext>(options =>
+    {
+        options.ResultHandler = new ComponentsResultHandler<ButtonInteractionContext>();
+    })
+    .AddComponentInteractions<StringMenuInteraction, StringMenuInteractionContext>(options =>
+    {
+        options.ResultHandler = new ComponentsResultHandler<StringMenuInteractionContext>();
+    })
+    .AddComponentInteractions<ModalInteraction, ModalInteractionContext>(options =>
+    {
+        options.ResultHandler = new ComponentsResultHandler<ModalInteractionContext>();
+    });
 
 // query cancelada se demorar mais de 2s
 services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(2)));
 
 services
-    .AddSingleton<RunSafe>()
     .AddScoped<DbHealth>()
     .AddScoped<ITaskService, TasksService>();
     

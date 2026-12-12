@@ -38,13 +38,7 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
             return;
         }
 
-        var countResult = await taskService.GetTasksCount(userId);
-
-        if (!countResult.TryGetResult(out var tasksCount, out var countError))
-        {
-            await ModifyResponseAsync(msg => msg.Content = countError.Message);
-            return;
-        }
+        var tasksCount = await taskService.GetTasksCount(userId);
 
         await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(
             Context.User.Username, userId, tasksCount,
@@ -83,13 +77,7 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
             return;
         }
 
-        var countResult = await taskService.GetTasksCount(userId);
-
-        if (!countResult.TryGetResult(out var tasksCount, out var countError))
-        {
-            await ModifyResponseAsync(msg => msg.Content = countError.Message);
-            return;
-        }
+        var tasksCount = await taskService.GetTasksCount(userId);
         
         await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(
             Context.User.Username, userId, tasksCount,

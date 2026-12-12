@@ -23,7 +23,7 @@ public sealed class TasksCommandModule(ITaskService taskService) : ApplicationCo
             return;
         }
 
-        var tasksCount = await taskService.GetTasksCount(userId);
+        var tasksCount = await taskService.GetTasksCountAsync(userId);
 
         await ModifyResponseAsync(TasksComponentGenerator.GeneratePanel(
             Context.User.Username, userId, tasksCount,

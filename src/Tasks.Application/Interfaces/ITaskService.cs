@@ -15,5 +15,5 @@ public interface ITaskService
     Task<Result<Unit, Error>> DeleteAsync(Guid taskId, ulong creatorId);
     Task<Result<PageResult, Error>> GetTasksAfterAsync(ulong creatorId, Guid? after);
     Task<Result<PageResult, Error>> GetTasksBeforeAsync(ulong creatorId, Guid? before);
-    Task<int> GetTasksCount(ulong creatorId);
+    Task<int> GetTasksCountAsync(ulong creatorId);
 }

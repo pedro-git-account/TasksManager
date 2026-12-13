@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
@@ -143,7 +144,7 @@ public class Program
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
             options.AddPolicy(TasksController.RateLimiterPolicyName, context => RateLimitPartition.GetSlidingWindowLimiter(
-                partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                partitionKey: context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 factory: _ => new SlidingWindowRateLimiterOptions
                 {
                     PermitLimit = 30,
@@ -181,6 +182,7 @@ public class Program
         host.UseAuthentication();
         host.UseAuthorization();
 
+        // OBRIGATÓRIO ser depois de UseAuthentication para separar os limites por usuário
         host.UseRateLimiter();
 
         await host.RunAsync();

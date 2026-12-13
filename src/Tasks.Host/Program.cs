@@ -6,6 +6,7 @@ using NetCord.Hosting.Services;
 using NetCord.Hosting.Services.ApplicationCommands;
 using NetCord.Hosting.Services.ComponentInteractions;
 using NetCord.Services.ComponentInteractions;
+using Scalar.AspNetCore;
 using Serilog;
 using Tasks.Api.Features.Login;
 using Tasks.Infrastructure;
@@ -122,8 +123,15 @@ if (!string.IsNullOrWhiteSpace(frontendUrl))
 }
 
 services.AddControllers();
+services.AddOpenApi();
 
 var host = builder.Build();
+
+if (host.Environment.IsDevelopment())
+{
+    host.MapOpenApi();
+    host.MapScalarApiReference();
+}
 
 using (var scope = host.Services.CreateScope())
 {

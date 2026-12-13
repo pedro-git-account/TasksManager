@@ -10,7 +10,7 @@ public sealed class TaskItem
     
     public Guid Id { get; private init; }
     public ulong CreatorId { get; private init; }
-    public bool IsDone { get; private set; }
+    public bool IsDone { get; set; }
     public string Description { get; private set; } = "Sem descrição.";
     public RowVersion Version { get; private set; }
 
@@ -39,16 +39,12 @@ public sealed class TaskItem
         return new Unit();
     }
 
-    public Unit Complete()
-    {
-        IsDone = true;
-        return new Unit();
-    }
-
     public static bool IsDescriptionInvalid(string description)
     {
-        if (string.IsNullOrWhiteSpace(description)) return true;
+        var trimmed = description.Trim();
         
-        return description.Length is < MinDescriptionLength or > MaxDescriptionLength;
+        if (string.IsNullOrWhiteSpace(trimmed)) return true;
+        
+        return trimmed.Length is < MinDescriptionLength or > MaxDescriptionLength;
     }
 }

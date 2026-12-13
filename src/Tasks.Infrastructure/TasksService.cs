@@ -23,8 +23,8 @@ public sealed class TasksService(AppDbContext db) : ITaskService
 {
     public short PageSize => 25;
     
-    private static string NotFoundTaskMsg(Guid taskId, ulong creatorId) =>
-        $"A tarefa com id `{taskId}` pertencente ao usuário com id `{creatorId}` não foi encontrada. Verifique se ela realmente existe ou não foi excluída.";
+    private static string NotFoundTaskMsg(Guid taskId) =>
+        $"A tarefa com id `{taskId}` não foi encontrada. Verifique se ela realmente existe ou não foi excluída.";
     
     public async Task<Result<TaskItemDto, Error>> CreateAsync(ulong creatorId, string description)
     {
@@ -46,7 +46,7 @@ public sealed class TasksService(AppDbContext db) : ITaskService
             .AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == taskId && t.CreatorId == creatorId);
 
-        if (taskItem is null) return new NotFound(NotFoundTaskMsg(taskId, creatorId));
+        if (taskItem is null) return new NotFound(NotFoundTaskMsg(taskId));
 
         return taskItem.ToDto();
     }
@@ -60,7 +60,7 @@ public sealed class TasksService(AppDbContext db) : ITaskService
         
         var taskItem = await db.TaskItems.FirstOrDefaultAsync(t => t.Id == taskId && t.CreatorId == creatorId);
 
-        if (taskItem is null) return new NotFound(NotFoundTaskMsg(taskId, creatorId));
+        if (taskItem is null) return new NotFound(NotFoundTaskMsg(taskId));
 
         if (taskItem.Description.Equals(newDescription)) return taskItem.ToDto();
 
@@ -81,7 +81,7 @@ public sealed class TasksService(AppDbContext db) : ITaskService
             var entry = ex.Entries.Single();
             var dbValues = await entry.GetDatabaseValuesAsync();
 
-            if (dbValues is null) return new NotFound(NotFoundTaskMsg(taskId, creatorId));
+            if (dbValues is null) return new NotFound(NotFoundTaskMsg(taskId));
 
             return new Conflict($"A tarefa com id {taskId} foi alterada, tente novamente.");
         }
@@ -89,15 +89,15 @@ public sealed class TasksService(AppDbContext db) : ITaskService
 
     public async Task<Result<Unit, Error>> CompleteAsync(Guid taskId, ulong creatorId)
     {
-        var taskItem = await db.TaskItems.FirstOrDefaultAsync(t => t.Id == taskId && t.CreatorId == creatorId);
+        var query = db.TaskItems.Where(t => t.Id == taskId && t.CreatorId == creatorId);
 
-        if (taskItem is null) return new NotFound(NotFoundTaskMsg(taskId, creatorId));
+        var rowsAffected = await query
+            .Where(t => !t.IsDone)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.IsDone, true));
 
-        var result = taskItem.Complete();
+        if (rowsAffected == 0 && !await query.AnyAsync()) return new NotFound(NotFoundTaskMsg(taskId));
 
-        await db.SaveChangesAsync();
-
-        return result;
+        return new Unit();
     }
 
     public async Task<Result<Unit, Error>> DeleteAsync(Guid taskId, ulong creatorId)

@@ -72,20 +72,4 @@ public class TaskItemTest
         Assert.IsType<InvalidData>(changeResult.Value);
         Assert.Equal(description, task.Description);
     }
-
-    [Fact(DisplayName = "Completar uma tarefa deve ser idempotente.")]
-    public void Complete_Twice()
-    {
-        var task = CreateValidTask("estudar Docker");
-
-        var result1 = task.Complete();
-
-        Assert.True(task.IsDone);
-        Assert.IsType<Unit>(result1);
-
-        var result2 = task.Complete();
-        
-        Assert.IsType<Unit>(result2);
-        Assert.True(task.IsDone);
-    }
 }

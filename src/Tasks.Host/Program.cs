@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using NetCord;
@@ -6,8 +7,11 @@ using NetCord.Hosting.Services;
 using NetCord.Hosting.Services.ApplicationCommands;
 using NetCord.Hosting.Services.ComponentInteractions;
 using NetCord.Services.ComponentInteractions;
+using Scalar.AspNetCore;
 using Serilog;
+using Tasks.Api.Features.Handlers;
 using Tasks.Api.Features.Login;
+using Tasks.Api.Features.Tasks;
 using Tasks.Infrastructure;
 using Tasks.NetCord.Features.Tasks;
 using Tasks.Application.Interfaces;
@@ -46,6 +50,10 @@ if (string.IsNullOrWhiteSpace(botToken)
     || string.IsNullOrWhiteSpace(discordClientSecret)
     || string.IsNullOrWhiteSpace(discordClientId)
     || string.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException("Impossível iniciar. Alguma variável de ambiente é nula ou vazia.");
+
+services
+    .AddProblemDetails()
+    .AddExceptionHandler<GlobalExceptionHandler>();
 
 // query cancelada se demorar mais de 2s
 services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(2)));
@@ -121,9 +129,33 @@ if (!string.IsNullOrWhiteSpace(frontendUrl))
     );
 }
 
+services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy(TasksController.RateLimiterPolicyName, context => RateLimitPartition.GetSlidingWindowLimiter(
+        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new SlidingWindowRateLimiterOptions
+        {
+            PermitLimit = 30,
+            QueueLimit = 0,
+            Window = TimeSpan.FromSeconds(30),
+            SegmentsPerWindow = 4
+        }));
+});
+
 services.AddControllers();
+services.AddOpenApi();
 
 var host = builder.Build();
+
+host.UseExceptionHandler();
+
+if (host.Environment.IsDevelopment())
+{
+    host.MapOpenApi();
+    host.MapScalarApiReference();
+}
 
 using (var scope = host.Services.CreateScope())
 {

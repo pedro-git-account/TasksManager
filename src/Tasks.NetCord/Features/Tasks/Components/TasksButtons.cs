@@ -136,7 +136,7 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
         }
 
         await RespondAsync(InteractionCallback.Modal(
-            TasksComponentGenerator.UpdateTaskModal(taskId, new RowVersion(taskVersion))
+            TasksComponentGenerator.UpdateTaskModal(taskId, taskVersion)
             ));
     }
 
@@ -163,9 +163,11 @@ public sealed class TasksButtons(ITaskService taskService) : ComponentInteractio
             return;
         }
 
+        // a tarefa é excluída mas o usuário ainda pode visualizá-la por um momento
         await ModifyResponseAsync(msg =>
         {
-            msg.Content = "Tarefa exclúida.";
+            msg.Content = "Tarefa excluída.";
+            msg.Components = null;
         });
     }
 }

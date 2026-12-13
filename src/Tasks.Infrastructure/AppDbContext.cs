@@ -11,7 +11,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     {
         builder.Entity<TaskItem>()
             .Property(t => t.Version)
-            .HasConversion(v => v.Value, v => new RowVersion(v))
             .IsRowVersion();
 
         builder.Entity<TaskItem>()

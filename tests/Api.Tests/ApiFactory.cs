@@ -12,17 +12,22 @@ using Testcontainers.PostgreSql;
 
 namespace Api.Tests;
 
-// fortemente inspirado em código de IA
+// FORTEMENTE inspirado em código de IA
 
 public class FakeAuth(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
+    public const string UserIdHeader = "X-Test-UserId";
+    
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        if (!Request.Headers.TryGetValue(UserIdHeader, out var userId))
+            return Task.FromResult(AuthenticateResult.NoResult());
+        
         var identity = new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, "123456789")], "Teste");
+            [new Claim(ClaimTypes.NameIdentifier, userId.ToString())], "Teste");
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), "Teste");
         return Task.FromResult(AuthenticateResult.Success(ticket));
     }
@@ -49,6 +54,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             })
             .AddScheme<AuthenticationSchemeOptions, FakeAuth>("Teste", _ => { });
         });
+    }
+    
+    public HttpClient CreateClientAs(string userId)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Add(FakeAuth.UserIdHeader, userId);
+        return client;
     }
 
     public Task InitializeAsync() => _db.StartAsync(); 

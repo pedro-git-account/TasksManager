@@ -8,6 +8,7 @@
     <Project Path="src\Tasks.NetCord\Tasks.NetCord.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/Tasks.Domain.Tests/Tasks.Domain.Tests.csproj" />
+    <Project Path="tests/Api.Tests/Api.Tests.csproj" />
+    <Project Path="tests\Domain.Tests\Domain.Tests.csproj" />
   </Folder>
 </Solution>

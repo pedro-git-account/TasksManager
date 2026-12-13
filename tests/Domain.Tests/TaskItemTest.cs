@@ -1,6 +1,7 @@
+using Tasks.Domain;
 using Tasks.Domain.Common.Results;
 
-namespace Tasks.Domain.Tests;
+namespace Domain.Tests;
 
 public class TaskItemTest
 {

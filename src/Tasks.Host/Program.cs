@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using NetCord;
@@ -10,6 +11,7 @@ using Scalar.AspNetCore;
 using Serilog;
 using Tasks.Api.Features.Handlers;
 using Tasks.Api.Features.Login;
+using Tasks.Api.Features.Tasks;
 using Tasks.Infrastructure;
 using Tasks.NetCord.Features.Tasks;
 using Tasks.Application.Interfaces;
@@ -126,6 +128,21 @@ if (!string.IsNullOrWhiteSpace(frontendUrl))
         )
     );
 }
+
+services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy(TasksController.RateLimiterPolicyName, context => RateLimitPartition.GetSlidingWindowLimiter(
+        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new SlidingWindowRateLimiterOptions
+        {
+            PermitLimit = 30,
+            QueueLimit = 0,
+            Window = TimeSpan.FromSeconds(30),
+            SegmentsPerWindow = 4
+        }));
+});
 
 services.AddControllers();
 services.AddOpenApi();

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Tasks.Application.Interfaces;
 using Tasks.Application.Types;
 using Tasks.Domain.Common.Results;
@@ -54,11 +55,14 @@ file static class Extensions
     }
 }
 
+[EnableRateLimiting(RateLimiterPolicyName)]
 [Authorize]
 [Route("tasks")]
 [ApiController]
 public sealed class TasksController(ITaskService taskService) : ControllerBase
 {
+    public const string RateLimiterPolicyName = "por-ip";
+    
     /// <summary>
     /// Lista paginada (cursor). Use <c>after</c> pra avançar ou <c>before</c> pra voltar.
     /// Sem nenhum dos dois, retorna a primeira página.

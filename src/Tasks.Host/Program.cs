@@ -6,7 +6,9 @@ using NetCord.Hosting.Services;
 using NetCord.Hosting.Services.ApplicationCommands;
 using NetCord.Hosting.Services.ComponentInteractions;
 using NetCord.Services.ComponentInteractions;
+using Scalar.AspNetCore;
 using Serilog;
+using Tasks.Api.Features.JsonConverters;
 using Tasks.Api.Features.Login;
 using Tasks.Infrastructure;
 using Tasks.NetCord.Features.Tasks;
@@ -121,9 +123,23 @@ if (!string.IsNullOrWhiteSpace(frontendUrl))
     );
 }
 
-services.AddControllers();
+services
+    .AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new UlongOutAsStringConverter());
+        options.JsonSerializerOptions.Converters.Add(new RowVersionOutAsUintConverter());
+    });
+
+services.AddOpenApi();
 
 var host = builder.Build();
+
+if (host.Environment.IsDevelopment())
+{
+    host.MapOpenApi();
+    host.MapScalarApiReference();
+}
 
 using (var scope = host.Services.CreateScope())
 {

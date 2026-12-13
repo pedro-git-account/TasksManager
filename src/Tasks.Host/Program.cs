@@ -17,159 +17,172 @@ using Tasks.NetCord.Features.Tasks;
 using Tasks.Application.Interfaces;
 using Tasks.NetCord.Features.Handlers;
 
-DotNetEnv.Env.Load();
+namespace Tasks.Host;
 
-const string botTokenEnvVarName = "Discord:Token";
-const string discordSecretEnvVarName = "Discord:ClientSecret";
-const string discordClientIdEnvVarName = "Discord:ClientId";
-const string frontendUrlEnvVarName = "Frontend:Url";
-
-var builder = WebApplication.CreateBuilder(args);
-var config = builder.Configuration;
-var services = builder.Services;
-
-config.AddEnvironmentVariables();
-
-services.AddSerilog((_, loggerConfig) => loggerConfig
-   .Enrich.FromLogContext()
-   .WriteTo.Console()
-   .WriteTo.File(
-       "logs/logs-.log",
-       rollingInterval: RollingInterval.Day,
-       retainedFileCountLimit: 30,
-       outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] {Message:lj}{NewLine}{Exception}"));
-
-
-var botToken = config[botTokenEnvVarName];
-var discordClientSecret = config[discordSecretEnvVarName];
-var discordClientId = config[discordClientIdEnvVarName];
-var connectionString = config.GetConnectionString("Default");
-var frontendUrl = config[frontendUrlEnvVarName];
-
-if (string.IsNullOrWhiteSpace(botToken) 
-    || string.IsNullOrWhiteSpace(discordClientSecret)
-    || string.IsNullOrWhiteSpace(discordClientId)
-    || string.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException("Impossível iniciar. Alguma variável de ambiente é nula ou vazia.");
-
-services
-    .AddProblemDetails()
-    .AddExceptionHandler<GlobalExceptionHandler>();
-
-// query cancelada se demorar mais de 2s
-services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(2)));
-
-services
-    .AddScoped<DbHealth>()
-    .AddScoped<ITaskService, TasksService>();
-
-services
-    .AddOptions<FrontendOptions>()
-    .Configure(options => options.Url = frontendUrl ?? "");
-
-services
-    .AddDiscordGateway(options =>
+public class Program
+{
+    public const string BotTokenEnvVarName = "Discord:Token";
+    public const string DiscordSecretEnvVarName = "Discord:ClientSecret";
+    public const string DiscordClientIdEnvVarName = "Discord:ClientId";
+    public const string FrontendUrlEnvVarName = "Frontend:Url";
+    
+    public static async Task Main(string[] args)
     {
-        options.Token = botToken;
-    })
-    .AddApplicationCommands(options =>
-    {
-        options.ResultHandler = new SlashCommandsResultHandler();
-    })
-    .AddComponentInteractions<ButtonInteraction, ButtonInteractionContext>(options =>
-    {
-        options.ResultHandler = new ComponentsResultHandler<ButtonInteractionContext>();
-    })
-    .AddComponentInteractions<StringMenuInteraction, StringMenuInteractionContext>(options =>
-    {
-        options.ResultHandler = new ComponentsResultHandler<StringMenuInteractionContext>();
-    })
-    .AddComponentInteractions<ModalInteraction, ModalInteractionContext>(options =>
-    {
-        options.ResultHandler = new ComponentsResultHandler<ModalInteractionContext>();
-    });
+        var useNetCord = args.Length > 0 && args[0].Equals("netcord", StringComparison.OrdinalIgnoreCase);
+        
+        DotNetEnv.Env.Load();
 
-services
-    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
-    {
-        options.Cookie.SameSite = SameSiteMode.Lax;
+        var builder = WebApplication.CreateBuilder(args);
+        var config = builder.Configuration;
+        var services = builder.Services;
 
-        options.Events.OnRedirectToLogin = ctx =>
+        services.AddSerilog((_, loggerConfig) => loggerConfig
+           .Enrich.FromLogContext()
+           .WriteTo.Console()
+           .WriteTo.File(
+               "logs/logs-.log",
+               rollingInterval: RollingInterval.Day,
+               retainedFileCountLimit: 30,
+               outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] {Message:lj}{NewLine}{Exception}"));
+
+        var botToken = config[BotTokenEnvVarName];
+        var discordClientSecret = config[DiscordSecretEnvVarName];
+        var discordClientId = config[DiscordClientIdEnvVarName];
+        var connectionString = config.GetConnectionString("Default");
+        var frontendUrl = config[FrontendUrlEnvVarName];
+        
+        if ((useNetCord && string.IsNullOrWhiteSpace(botToken))
+            || string.IsNullOrWhiteSpace(discordClientSecret)
+            || string.IsNullOrWhiteSpace(discordClientId)
+            || string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException("Impossível iniciar. Alguma variável de ambiente é nula ou vazia.");
+
+        services
+            .AddProblemDetails()
+            .AddExceptionHandler<GlobalExceptionHandler>();
+
+        // query cancelada se demorar mais de 2s
+        services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(2)));
+
+        services
+            .AddScoped<DbHealth>()
+            .AddScoped<ITaskService, TasksService>();
+
+        services
+            .AddOptions<FrontendOptions>()
+            .Configure(options => options.Url = frontendUrl ?? "");
+
+        if (useNetCord)
         {
-            ctx.Response.StatusCode = 401;
-            return Task.CompletedTask;
-        };
+            services
+                .AddDiscordGateway(options =>
+                {
+                    options.Token = botToken;
+                })
+                .AddApplicationCommands(options =>
+                {
+                    options.ResultHandler = new SlashCommandsResultHandler();
+                })
+                .AddComponentInteractions<ButtonInteraction, ButtonInteractionContext>(options =>
+                {
+                    options.ResultHandler = new ComponentsResultHandler<ButtonInteractionContext>();
+                })
+                .AddComponentInteractions<StringMenuInteraction, StringMenuInteractionContext>(options =>
+                {
+                    options.ResultHandler = new ComponentsResultHandler<StringMenuInteractionContext>();
+                })
+                .AddComponentInteractions<ModalInteraction, ModalInteractionContext>(options =>
+                {
+                    options.ResultHandler = new ComponentsResultHandler<ModalInteractionContext>();
+                });
+        }
 
-        options.Events.OnRedirectToAccessDenied = ctx =>
+        services
+            .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddCookie(options =>
+            {
+                options.Cookie.SameSite = SameSiteMode.Lax;
+
+                options.Events.OnRedirectToLogin = ctx =>
+                {
+                    ctx.Response.StatusCode = 401;
+                    return Task.CompletedTask;
+                };
+
+                options.Events.OnRedirectToAccessDenied = ctx =>
+                {
+                    ctx.Response.StatusCode = 403;
+                    return Task.CompletedTask;
+                };
+            })
+            .AddDiscord(options =>
+            {
+                options.ClientSecret = discordClientSecret;
+                options.ClientId = discordClientId;
+
+                options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+                options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            });
+
+        services.AddAuthorization();
+
+        if (!string.IsNullOrWhiteSpace(frontendUrl))
         {
-            ctx.Response.StatusCode = 403;
-            return Task.CompletedTask;
-        };
-    })
-    .AddDiscord(options =>
-    {
-        options.ClientSecret = discordClientSecret;
-        options.ClientId = discordClientId;
+            services.AddCors(options => options
+                .AddDefaultPolicy(policy => policy
+                    .WithOrigins(frontendUrl)
+                    .AllowAnyHeader()
+                    .AllowAnyMethod()
+                    .AllowCredentials()
+                )
+            );
+        }
 
-        options.CorrelationCookie.SameSite = SameSiteMode.Lax;
-        options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-    });
-
-services.AddAuthorization();
-
-if (!string.IsNullOrWhiteSpace(frontendUrl))
-{
-    services.AddCors(options => options
-        .AddDefaultPolicy(policy => policy
-            .WithOrigins(frontendUrl)
-            .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowCredentials()
-        )
-    );
-}
-
-services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-
-    options.AddPolicy(TasksController.RateLimiterPolicyName, context => RateLimitPartition.GetSlidingWindowLimiter(
-        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        factory: _ => new SlidingWindowRateLimiterOptions
+        services.AddRateLimiter(options =>
         {
-            PermitLimit = 30,
-            QueueLimit = 0,
-            Window = TimeSpan.FromSeconds(30),
-            SegmentsPerWindow = 4
-        }));
-});
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-services.AddControllers();
-services.AddOpenApi();
+            options.AddPolicy(TasksController.RateLimiterPolicyName, context => RateLimitPartition.GetSlidingWindowLimiter(
+                partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => new SlidingWindowRateLimiterOptions
+                {
+                    PermitLimit = 30,
+                    QueueLimit = 0,
+                    Window = TimeSpan.FromSeconds(30),
+                    SegmentsPerWindow = 4
+                }));
+        });
 
-var host = builder.Build();
+        services.AddControllers();
+        services.AddOpenApi();
 
-host.UseExceptionHandler();
+        var host = builder.Build();
 
-if (host.Environment.IsDevelopment())
-{
-    host.MapOpenApi();
-    host.MapScalarApiReference();
+        host.UseExceptionHandler();
+
+        if (host.Environment.IsDevelopment())
+        {
+            host.MapOpenApi();
+            host.MapScalarApiReference();
+        }
+
+        using (var scope = host.Services.CreateScope())
+        {
+            var dbHealth = scope.ServiceProvider.GetRequiredService<DbHealth>();
+
+            await dbHealth.MigrateOrDieAsync();
+        }
+
+        if (useNetCord) host.AddModules(typeof(TasksCommandModule).Assembly);
+        host.MapControllers();
+
+        if (!string.IsNullOrWhiteSpace(frontendUrl)) host.UseCors();
+
+        host.UseAuthentication();
+        host.UseAuthorization();
+
+        host.UseRateLimiter();
+
+        await host.RunAsync();
+    }
 }
-
-using (var scope = host.Services.CreateScope())
-{
-    var dbHealth = scope.ServiceProvider.GetRequiredService<DbHealth>();
-
-    await dbHealth.MigrateOrDieAsync();
-}
-
-host.AddModules(typeof(TasksCommandModule).Assembly);
-host.MapControllers();
-
-if (!string.IsNullOrWhiteSpace(frontendUrl)) host.UseCors();
-
-host.UseAuthentication();
-host.UseAuthorization();
-
-await host.RunAsync();

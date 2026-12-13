@@ -52,7 +52,7 @@ public sealed class TasksService(AppDbContext db) : ITaskService
     }
 
     public async Task<Result<TaskItemDto, Error>> UpdateDescriptionAsync(Guid taskId, ulong creatorId,
-        string newDescription, RowVersion? expectedVersion)
+        string newDescription, uint? expectedVersion)
     {
         if (creatorId is 0) return new InvalidData(ErrorMessages.CreatorIdIs0Message);
         if (TaskItem.IsDescriptionInvalid(newDescription))

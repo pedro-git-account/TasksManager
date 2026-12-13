@@ -2,7 +2,6 @@ using NetCord;
 using NetCord.Rest;
 using NetCord.Services.ComponentInteractions;
 using Tasks.Application.Interfaces;
-using Tasks.Domain;
 using Tasks.Domain.Common.Results;
 
 namespace Tasks.NetCord.Features.Tasks.Components;
@@ -27,7 +26,7 @@ public sealed class TasksModal(ITaskService taskService) : ComponentInteractionM
             .Select(input => input.Value)
             .First();
 
-        var updateTask = await taskService.UpdateDescriptionAsync(taskId, Context.User.Id, description, new RowVersion(taskVersion));
+        var updateTask = await taskService.UpdateDescriptionAsync(taskId, Context.User.Id, description, taskVersion);
 
         if (!updateTask.TryGetResult(out var updatedTask, out var error))
         {

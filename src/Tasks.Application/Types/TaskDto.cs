@@ -1,5 +1,3 @@
-using Tasks.Domain;
-
 namespace Tasks.Application.Types;
 
 public sealed record TaskItemDto
@@ -8,5 +6,5 @@ public sealed record TaskItemDto
     public ulong CreatorId { get; init; }
     public bool IsDone { get; set; }
     public required string Description { get; set; }
-    public RowVersion Version { get; init; }
+    public uint Version { get; init; }
 }

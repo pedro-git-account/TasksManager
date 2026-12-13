@@ -59,8 +59,8 @@ internal static class TasksComponentGenerator
     internal static ButtonProperties DeleteTaskButton(Guid taskId) => new(
         $"{TasksComponentsIds.DeleteTaskButtonId}:{taskId.ToString()}", "Excluir", ButtonStyle.Danger);
 
-    internal static ButtonProperties UpdateTaskButton(Guid taskId, RowVersion version) => new(
-        $"{TasksComponentsIds.UpdateTaskButtonId}:{taskId.ToString()}:{version.Value}", "Atualizar",
+    internal static ButtonProperties UpdateTaskButton(Guid taskId, uint version) => new(
+        $"{TasksComponentsIds.UpdateTaskButtonId}:{taskId.ToString()}:{version}", "Atualizar",
         ButtonStyle.Secondary);
 
     internal static ModalProperties CreateTaskModal(ulong userId) => new(
@@ -72,8 +72,8 @@ internal static class TasksComponentGenerator
                 )
         ]);
 
-    internal static ModalProperties UpdateTaskModal(Guid taskId, RowVersion version) =>
-        new($"{TasksComponentsIds.UpdateTaskModalId}:{taskId}:{version.Value}", "Atualizar Tarefa", [
+    internal static ModalProperties UpdateTaskModal(Guid taskId, uint version) =>
+        new($"{TasksComponentsIds.UpdateTaskModalId}:{taskId}:{version}", "Atualizar Tarefa", [
             new LabelProperties("Descrição", new TextInputProperties(
                 TasksComponentsIds.UpdateDescriptionInputid, 
                 TextInputStyle.Paragraph

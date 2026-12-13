@@ -13,4 +13,4 @@ COPY --from=build /app/publish .
 RUN mkdir -p /app/logs /home/app/.aspnet/DataProtection-Keys \
     && chown -R $APP_UID /app/logs /home/app/.aspnet
 USER $APP_UID
-ENTRYPOINT ["dotnet", "Tasks.Host.dll"]
+ENTRYPOINT ["dotnet", "Tasks.Host.dll", "netcord"]

@@ -8,6 +8,7 @@ using NetCord.Hosting.Services.ComponentInteractions;
 using NetCord.Services.ComponentInteractions;
 using Scalar.AspNetCore;
 using Serilog;
+using Tasks.Api.Features.Handlers;
 using Tasks.Api.Features.Login;
 using Tasks.Infrastructure;
 using Tasks.NetCord.Features.Tasks;
@@ -47,6 +48,10 @@ if (string.IsNullOrWhiteSpace(botToken)
     || string.IsNullOrWhiteSpace(discordClientSecret)
     || string.IsNullOrWhiteSpace(discordClientId)
     || string.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException("Impossível iniciar. Alguma variável de ambiente é nula ou vazia.");
+
+services
+    .AddProblemDetails()
+    .AddExceptionHandler<GlobalExceptionHandler>();
 
 // query cancelada se demorar mais de 2s
 services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(2)));
@@ -126,6 +131,8 @@ services.AddControllers();
 services.AddOpenApi();
 
 var host = builder.Build();
+
+host.UseExceptionHandler();
 
 if (host.Environment.IsDevelopment())
 {

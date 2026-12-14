@@ -187,7 +187,6 @@ public class Program
         }
 
         if (useNetCord) host.AddModules(typeof(TasksCommandModule).Assembly);
-        host.MapControllers();
 
         if (!string.IsNullOrWhiteSpace(frontendUrl)) host.UseCors();
 
@@ -196,6 +195,8 @@ public class Program
 
         // OBRIGATÓRIO ser depois de UseAuthentication para separar os limites por usuário
         host.UseRateLimiter();
+        
+        host.MapControllers();
 
         await host.RunAsync();
     }

@@ -11,6 +11,7 @@ using NetCord.Services.ComponentInteractions;
 using Scalar.AspNetCore;
 using Serilog;
 using Tasks.Api.Features.Handlers;
+using Tasks.Api.Features.JsonConverters;
 using Tasks.Api.Features.Login;
 using Tasks.Api.Features.Tasks;
 using Tasks.Infrastructure;
@@ -162,8 +163,10 @@ public class Program
                     SegmentsPerWindow = 4
                 }));
         });
-
-        services.AddControllers();
+        
+        services.AddControllers()
+            .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new UlongAsStringConverter()));
+        
         services.AddOpenApi();
 
         var host = builder.Build();

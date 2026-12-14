@@ -44,7 +44,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting(Program.DiscordSecretEnvVarName, "asdfghjkln");
         builder.UseSetting(Program.BotTokenEnvVarName, "MtM-qwerty");
         builder.UseSetting(Program.FrontendUrlEnvVarName, "");
-        builder.UseSetting(Program.PageSizeConfigName, "5");
+        
+        // não atualizar sem conferir, testes dependem desse número
+        builder.UseSetting(Program.PageSizeConfigName, "2");
 
         builder.ConfigureTestServices(services =>
         {

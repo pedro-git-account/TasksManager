@@ -2,6 +2,7 @@ using System.Net;
 using Tasks.Api.Features.Tasks;
 using Tasks.Application.Types;
 using Tasks.Domain;
+using Xunit.Abstractions;
 
 namespace Api.Tests;
 
@@ -15,6 +16,17 @@ file static class MapResponse
         Assert.NotNull(taskItemDto.Description);
 
         return taskItemDto;
+    }
+
+    internal static async Task<PageResult> JsonToPageResultExpectingNotNull(
+        this HttpResponseMessage httpResponseMessage)
+    {
+        var pageResult = await httpResponseMessage.Content.ReadFromJsonAsync<PageResult>();
+
+        Assert.NotNull(pageResult);
+        Assert.NotNull(pageResult.TaskItems);
+
+        return pageResult;
     }
     
     internal static async Task<TaskItemDto> GetTaskExpectingNotNull(this HttpClient client, Uri? location)
@@ -40,7 +52,7 @@ file static class MapResponse
     }
 }
 
-public class TasksControllerTest(ApiFactory factory) : IClassFixture<ApiFactory>
+public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) : IClassFixture<ApiFactory>
 {
     private const string OwnerId = "123";
     private const string ThiefId = "1234";
@@ -140,7 +152,7 @@ public class TasksControllerTest(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NoContent, updateTask.StatusCode);
     }
 
-    [Fact(DisplayName = "Completar uma tarefa já completada anteriormente deve retornar 204 no content SEM alterar a RowVersion.")]
+    [Fact(DisplayName = "Completar uma tarefa já completada anteriormente deve retornar 204 no content SEM alterar a Version.")]
     public async Task CompleteTwice()
     {
         var owner = factory.CreateClientAs(OwnerId);
@@ -189,5 +201,105 @@ public class TasksControllerTest(ApiFactory factory) : IClassFixture<ApiFactory>
         var deleteTask = await owner.DeleteAsync(createTask.Headers.Location);
         
         Assert.Equal(HttpStatusCode.NoContent, deleteTask.StatusCode);
+    }
+    
+    // testes de paginação EXIGEM PageSize = 2 para bom funcionamento (setado em ApiFactory.cs)
+    
+    [Fact(DisplayName = "Com 5 tarefas e 2 por página, avançar 3 páginas deve ter HasMore true (2) -> true (2) -> false (1), na mesma ordem em que foram criadas.")]
+    public async Task Next3Pages()
+    {
+        var client = factory.CreateClientAs($"{Random.Shared.NextInt64()}");
+
+        var taskItemsIds = new Guid[5];
+
+        for (var i = 0; i < 5; i++)
+        {
+            var createTask = await CreateTaskExpectingSuccess(client);
+
+            var taskItem = await createTask.JsonToDtoExpectingNotNull();
+        
+            output.WriteLine("Tarefa número {0}: {1}\n", i + 1, taskItem);
+
+            taskItemsIds[i] = taskItem.Id;
+        }
+
+        var firstPage = await client.GetAsync("/tasks/after");
+
+        var pageResult = await firstPage.JsonToPageResultExpectingNotNull();
+        
+        Assert.True(pageResult.HasMore);
+        Assert.Equal(2, pageResult.TaskItems.Count);
+        Assert.Equal(taskItemsIds.Take(2).ToArray(), pageResult
+            .TaskItems
+            .Select(t => t.Id)
+            .ToArray());
+
+        var nextPage = await client.GetAsync($"/tasks/after?cursor={pageResult.NextCursor}");
+
+        var page2Result = await nextPage.JsonToPageResultExpectingNotNull();
+
+        Assert.True(page2Result.HasMore);
+        Assert.Equal(2, page2Result.TaskItems.Count);
+        Assert.Equal(taskItemsIds.Skip(2).Take(2).ToArray(), page2Result
+            .TaskItems
+            .Select(t => t.Id)
+            .ToArray());
+
+        var lastPage = await client.GetAsync($"/tasks/after?cursor={page2Result.NextCursor}");
+
+        var lastPageResult = await lastPage.JsonToPageResultExpectingNotNull();
+        
+        Assert.False(lastPageResult.HasMore);
+        Assert.Single(lastPageResult.TaskItems);
+        Assert.Equal(taskItemsIds[^1], lastPageResult.TaskItems[^1].Id);
+    }
+    
+    [Fact(DisplayName = "Com 5 tarefas e 2 por página, voltar 3 páginas deve ter HasMore true (2) -> true (2) -> false (1), na mesma ordem de criação.")]
+    public async Task Back3Pages()
+    {
+        var client = factory.CreateClientAs($"{Random.Shared.NextInt64()}");
+
+        var taskItemsIds = new Guid[5];
+
+        for (var i = 0; i < 5; i++)
+        {
+            var createTask = await CreateTaskExpectingSuccess(client);
+
+            var taskItem = await createTask.JsonToDtoExpectingNotNull();
+
+            output.WriteLine("Tarefa número {0}: {1}\n", i + 1, taskItem);
+
+            taskItemsIds[i] = taskItem.Id;
+        }
+
+        var lastPage = await client.GetAsync("/tasks/before");
+
+        var lastPageResult = await lastPage.JsonToPageResultExpectingNotNull();
+
+        Assert.True(lastPageResult.HasMore);
+        Assert.Equal(2, lastPageResult.TaskItems.Count);
+        Assert.Equal(taskItemsIds.TakeLast(2).ToArray(), lastPageResult
+            .TaskItems
+            .Select(t => t.Id)
+            .ToArray());
+
+        var previousPage = await client.GetAsync($"/tasks/before?cursor={lastPageResult.PreviousCursor}");
+
+        var previousPageResult = await previousPage.JsonToPageResultExpectingNotNull();
+
+        Assert.True(previousPageResult.HasMore);
+        Assert.Equal(2, previousPageResult.TaskItems.Count);
+        Assert.Equal(taskItemsIds.Skip(1).Take(2).ToArray(), previousPageResult
+            .TaskItems
+            .Select(t => t.Id)
+            .ToArray());
+
+        var firstPage = await client.GetAsync($"/tasks/before?cursor={previousPageResult.PreviousCursor}");
+
+        var firstPageResult = await firstPage.JsonToPageResultExpectingNotNull();
+
+        Assert.False(firstPageResult.HasMore);
+        Assert.Single(firstPageResult.TaskItems);
+        Assert.Equal(taskItemsIds[0], firstPageResult.TaskItems[0].Id);
     }
 }

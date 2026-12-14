@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Tasks.Application.Interfaces;
 using Tasks.Domain;
 using Tasks.Domain.Common.Errors;
@@ -19,9 +20,9 @@ file static class MapTaskItem
     };
 }
 
-public sealed class TasksService(AppDbContext db) : ITaskService
+public sealed class TasksService(AppDbContext db, IOptions<TasksServiceOptions> options) : ITaskService
 {
-    public short PageSize => 25;
+    public short PageSize { get; init; } = options.Value.PageSize;
     
     private static string NotFoundTaskMsg(Guid taskId) =>
         $"A tarefa com id `{taskId}` não foi encontrada. Verifique se ela realmente existe ou não foi excluída.";

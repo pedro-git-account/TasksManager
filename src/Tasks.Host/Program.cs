@@ -26,6 +26,7 @@ public class Program
     public const string DiscordSecretEnvVarName = "Discord:ClientSecret";
     public const string DiscordClientIdEnvVarName = "Discord:ClientId";
     public const string FrontendUrlEnvVarName = "Frontend:Url";
+    public const string PageSizeConfigName = "PageSize";
     
     public static async Task Main(string[] args)
     {
@@ -51,27 +52,35 @@ public class Program
         var discordClientId = config[DiscordClientIdEnvVarName];
         var connectionString = config.GetConnectionString("Default");
         var frontendUrl = config[FrontendUrlEnvVarName];
+        var pageSizeStr = config[PageSizeConfigName];
         
         if ((useNetCord && string.IsNullOrWhiteSpace(botToken))
             || string.IsNullOrWhiteSpace(discordClientSecret)
             || string.IsNullOrWhiteSpace(discordClientId)
-            || string.IsNullOrWhiteSpace(connectionString))
-            throw new InvalidOperationException("Impossível iniciar. Alguma variável de ambiente é nula ou vazia.");
+            || string.IsNullOrWhiteSpace(connectionString)
+            || string.IsNullOrWhiteSpace(pageSizeStr))
+            throw new InvalidOperationException("Impossível iniciar. Alguma variável de ambiente ou configuração é nula ou vazia.");
+        
+        if (!short.TryParse(pageSizeStr, out var pageSize) || pageSize < 1) throw new InvalidOperationException("O page size precisa ser um número maior que zero.");
 
         services
             .AddProblemDetails()
             .AddExceptionHandler<GlobalExceptionHandler>();
+        
+        services
+            .AddOptions<FrontendOptions>()
+            .Configure(options => options.Url = frontendUrl ?? "");
 
+        services
+            .AddOptions<TasksServiceOptions>()
+            .Configure(options => options.PageSize = pageSize);
+        
         // query cancelada se demorar mais de 2s
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(2)));
 
         services
             .AddScoped<DbHealth>()
             .AddScoped<ITaskService, TasksService>();
-
-        services
-            .AddOptions<FrontendOptions>()
-            .Configure(options => options.Url = frontendUrl ?? "");
 
         if (useNetCord)
         {

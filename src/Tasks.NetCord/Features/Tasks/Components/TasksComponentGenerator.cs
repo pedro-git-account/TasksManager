@@ -64,7 +64,7 @@ internal static class TasksComponentGenerator
         ButtonStyle.Secondary);
 
     internal static ModalProperties CreateTaskModal(ulong userId) => new(
-        $"{TasksComponentsIds.CreateTaskModalid}:{userId}", "Criar Tarefa", [
+        $"{TasksComponentsIds.CreateTaskModalId}:{userId}", "Criar Tarefa", [
             new LabelProperties("Descrição",
                 new TextInputProperties(TasksComponentsIds.DescriptionInputId, TextInputStyle.Paragraph)
                     .WithMaxLength(TaskItem.MaxDescriptionLength)
@@ -75,7 +75,7 @@ internal static class TasksComponentGenerator
     internal static ModalProperties UpdateTaskModal(Guid taskId, uint version) =>
         new($"{TasksComponentsIds.UpdateTaskModalId}:{taskId}:{version}", "Atualizar Tarefa", [
             new LabelProperties("Descrição", new TextInputProperties(
-                TasksComponentsIds.UpdateDescriptionInputid, 
+                TasksComponentsIds.UpdateDescriptionInputId, 
                 TextInputStyle.Paragraph
                 )
                 .WithMaxLength(TaskItem.MaxDescriptionLength)

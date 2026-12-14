@@ -5,7 +5,7 @@ namespace Tasks.Application.Interfaces;
 
 public interface ITaskService
 {
-    public short PageSize { get; }
+    public short PageSize { get; init; }
     
     Task<Result<TaskItemDto, Error>> CreateAsync(ulong creatorId, string description);
     Task<Result<TaskItemDto, Error>> FindByIdAsync(Guid taskId, ulong creatorId);

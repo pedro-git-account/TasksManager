@@ -163,4 +163,31 @@ public class TasksControllerTest(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.NotEqual(versionBeforeUpdate, afterFirst.Version);
         Assert.Equal(afterFirst.Version, afterSecond.Version);
     }
+
+    [Fact(DisplayName = "Deletar uma tarefa deve retornar 204 no content.")]
+    public async Task DeleteTaskItem()
+    {
+        var owner = factory.CreateClientAs(OwnerId);
+
+        var createTask = await CreateTaskExpectingSuccess(owner);
+
+        var deleteTask = await owner.DeleteAsync(createTask.Headers.Location);
+        
+        Assert.Equal(HttpStatusCode.NoContent, deleteTask.StatusCode);
+    }
+    
+    [Fact(DisplayName = "O delete é idempotente e deve retornar 204 no content mesmo em uma tarefa já deletada.")]
+    public async Task DeleteTwice()
+    {
+        var owner = factory.CreateClientAs(OwnerId);
+
+        var createTask = await CreateTaskExpectingSuccess(owner);
+
+        await owner.DeleteAsync(createTask.Headers.Location);
+        await owner.DeleteAsync(createTask.Headers.Location);
+        await owner.DeleteAsync(createTask.Headers.Location);
+        var deleteTask = await owner.DeleteAsync(createTask.Headers.Location);
+        
+        Assert.Equal(HttpStatusCode.NoContent, deleteTask.StatusCode);
+    }
 }

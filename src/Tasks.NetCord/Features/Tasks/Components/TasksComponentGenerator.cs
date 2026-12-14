@@ -123,7 +123,6 @@ internal static class TasksComponentGenerator
     {
         msg.Embeds = null;
         msg.Components = null;
-        msg.Content =
-            "Ocorreu um erro interno inesperado ao lidar com o id dessa tarefa, o painel provavelmente deve ter algum problema interno, avise os administradores.";
+        msg.Content = InvalidIdMessage;
     };
 }

@@ -1,29 +1,19 @@
-using System.Security.Claims;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
-using NetCord;
-using NetCord.Hosting.Gateway;
 using NetCord.Hosting.Services;
-using NetCord.Hosting.Services.ApplicationCommands;
-using NetCord.Hosting.Services.ComponentInteractions;
-using NetCord.Services.ComponentInteractions;
 using Scalar.AspNetCore;
 using Serilog;
 using Tasks.Api.Features.Handlers;
 using Tasks.Api.Features.JsonConverters;
 using Tasks.Api.Features.Login;
-using Tasks.Api.Features.Tasks;
 using Tasks.Infrastructure;
 using Tasks.NetCord.Features.Tasks;
 using Tasks.Application.Interfaces;
-using Tasks.NetCord.Features.Handlers;
 
 namespace Tasks.Host;
 
 public class Program
 {
-    public const string BotTokenEnvVarName = "Discord:Token";
+    private const string BotTokenEnvVarName = "Discord:Token";
     public const string DiscordSecretEnvVarName = "Discord:ClientSecret";
     public const string DiscordClientIdEnvVarName = "Discord:ClientId";
     public const string FrontendUrlEnvVarName = "Frontend:Url";
@@ -63,6 +53,8 @@ public class Program
             throw new InvalidOperationException("Impossível iniciar. Alguma variável de ambiente ou configuração é nula ou vazia.");
         
         if (!short.TryParse(pageSizeStr, out var pageSize) || pageSize < 1) throw new InvalidOperationException("O page size precisa ser um número maior que zero.");
+        
+        if (useNetCord) services.AddDiscordBot(botToken!);
 
         services
             .AddProblemDetails()
@@ -83,59 +75,7 @@ public class Program
             .AddScoped<DbHealth>()
             .AddScoped<ITaskService, TasksService>();
 
-        if (useNetCord)
-        {
-            services
-                .AddDiscordGateway(options =>
-                {
-                    options.Token = botToken;
-                })
-                .AddApplicationCommands(options =>
-                {
-                    options.ResultHandler = new SlashCommandsResultHandler();
-                })
-                .AddComponentInteractions<ButtonInteraction, ButtonInteractionContext>(options =>
-                {
-                    options.ResultHandler = new ComponentsResultHandler<ButtonInteractionContext>();
-                })
-                .AddComponentInteractions<StringMenuInteraction, StringMenuInteractionContext>(options =>
-                {
-                    options.ResultHandler = new ComponentsResultHandler<StringMenuInteractionContext>();
-                })
-                .AddComponentInteractions<ModalInteraction, ModalInteractionContext>(options =>
-                {
-                    options.ResultHandler = new ComponentsResultHandler<ModalInteractionContext>();
-                });
-        }
-
-        services
-            .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-            .AddCookie(options =>
-            {
-                options.Cookie.SameSite = SameSiteMode.Lax;
-
-                options.Events.OnRedirectToLogin = ctx =>
-                {
-                    ctx.Response.StatusCode = 401;
-                    return Task.CompletedTask;
-                };
-
-                options.Events.OnRedirectToAccessDenied = ctx =>
-                {
-                    ctx.Response.StatusCode = 403;
-                    return Task.CompletedTask;
-                };
-            })
-            .AddDiscord(options =>
-            {
-                options.ClientSecret = discordClientSecret;
-                options.ClientId = discordClientId;
-
-                options.CorrelationCookie.SameSite = SameSiteMode.Lax;
-                options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-            });
-
-        services.AddAuthorization();
+        services.AddDiscordAuthenticatioon(discordClientSecret, discordClientId);
 
         if (!string.IsNullOrWhiteSpace(frontendUrl))
         {
@@ -149,20 +89,7 @@ public class Program
             );
         }
 
-        services.AddRateLimiter(options =>
-        {
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-
-            options.AddPolicy(TasksController.RateLimiterPolicyName, context => RateLimitPartition.GetSlidingWindowLimiter(
-                partitionKey: context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                factory: _ => new SlidingWindowRateLimiterOptions
-                {
-                    PermitLimit = 30,
-                    QueueLimit = 0,
-                    Window = TimeSpan.FromSeconds(30),
-                    SegmentsPerWindow = 4
-                }));
-        });
+        services.AddCustomRateLimiting();
         
         services.AddControllers()
             .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new UlongAsStringConverter()));
@@ -187,7 +114,6 @@ public class Program
         }
 
         if (useNetCord) host.AddModules(typeof(TasksCommandModule).Assembly);
-        host.MapControllers();
 
         if (!string.IsNullOrWhiteSpace(frontendUrl)) host.UseCors();
 
@@ -196,6 +122,8 @@ public class Program
 
         // OBRIGATÓRIO ser depois de UseAuthentication para separar os limites por usuário
         host.UseRateLimiter();
+        
+        host.MapControllers();
 
         await host.RunAsync();
     }

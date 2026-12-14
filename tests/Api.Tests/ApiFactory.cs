@@ -42,7 +42,6 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Default", _db.GetConnectionString());
         builder.UseSetting(Program.DiscordClientIdEnvVarName, "1234567890");
         builder.UseSetting(Program.DiscordSecretEnvVarName, "asdfghjkln");
-        builder.UseSetting(Program.BotTokenEnvVarName, "MtM-qwerty");
         builder.UseSetting(Program.FrontendUrlEnvVarName, "");
         
         // não atualizar sem conferir, testes dependem desse número

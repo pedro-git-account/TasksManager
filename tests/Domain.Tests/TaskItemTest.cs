@@ -68,9 +68,30 @@ public class TaskItemTest
         
         var task = CreateValidTask(description);
 
-        var changeResult = task.ChangeDescription(new string(' ', TaskItem.MaxDescriptionLength + 1));
+        var changeResult = task.ChangeDescription(new string('a', TaskItem.MaxDescriptionLength + 1));
         
         Assert.IsType<InvalidData>(changeResult.Value);
         Assert.Equal(description, task.Description);
+    }
+
+    [Fact(DisplayName = "Descrição vazia não deve ser válida.")]
+    public void Description_Empty()
+    {
+        var createResult = TaskItem.Create(new string(' ', TaskItem.MinDescriptionLength), ValidCreatorId);
+
+        Assert.IsType<InvalidData>(createResult.Value);
+    }
+
+    [Fact(DisplayName = "Atualização com espaços vazios deve ser recusada e o conteúdo igual")]
+    public void Description_Empty_Update()
+    {
+        var task = CreateValidTask("estudar SQL e JWT");
+
+        var expectedDescription = task.Description;
+
+        var changeResult = task.ChangeDescription("abc  ");
+
+        Assert.IsType<InvalidData>(changeResult.Value);
+        Assert.Equal(expectedDescription, task.Description);
     }
 }

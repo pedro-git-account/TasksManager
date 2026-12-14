@@ -39,7 +39,7 @@ file static class MapResponse
         return dto;
     }
 
-    internal static async Task<HttpResponseMessage> CompleteTaskItemExpectingSuccess(this HttpClient client,
+    internal static async Task CompleteTaskItemExpectingSuccess(this HttpClient client,
         Uri? location)
     {
         var completePath = $"{location?.ToString()}/complete";
@@ -47,8 +47,6 @@ file static class MapResponse
         var updateTask = await client.PostAsync(completePath, null);
         
         Assert.Equal(HttpStatusCode.NoContent, updateTask.StatusCode);
-
-        return updateTask;
     }
 }
 
@@ -56,6 +54,8 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
 {
     private const string OwnerId = "123";
     private const string ThiefId = "1234";
+
+    private long GetRandomId => Random.Shared.NextInt64();
     
     private readonly string _validDescription = new('a', TaskItem.MinDescriptionLength);
 
@@ -69,42 +69,40 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
         return response;
     }
     
+    [Fact(DisplayName = "Criar tarefa sem autenticação deve retornar 401, não testa auth de verdade, apenas se possui [Authorize].")]
+    public async Task CreateWithoutAuth()
+    {
+        var anonymous = factory.CreateClient();
+
+        var response = await anonymous.PostAsJsonAsync("/tasks",
+            new CreateTaskRequest { Description = _validDescription });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+    
     [Fact(DisplayName = "Criar uma tarefa com descrição válida deve retornar 201 created, a localização e salvar.")]
     public async Task CreateTaskItem()
     {
-        var client = factory.CreateClientAs("12345");
+        var client = factory.CreateClientAs($"{GetRandomId}");
 
         var response = await client.PostAsJsonAsync("/tasks", new CreateTaskRequest { Description = _validDescription });
-        
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.NotNull(response.Headers.Location);
 
         var getCreated = await client.GetAsync(response.Headers.Location);
         
-        Assert.Equal(HttpStatusCode.OK, getCreated.StatusCode);
-    }
+        var body = await getCreated.Content.ReadAsStringAsync();
 
-    [Fact(DisplayName = "Buscar a tarefa de outro usuário deve retornar 404 not found mesmo que o id esteja certo.")]
-    public async Task GetOtherTaskItem()
-    {
-        var owner = factory.CreateClientAs(OwnerId);
-        var thief = factory.CreateClientAs(ThiefId);
-
-        var response = await CreateTaskExpectingSuccess(owner);
-
-        var ownerGet = await owner.GetAsync(response.Headers.Location);
-
-        Assert.Equal(HttpStatusCode.OK, ownerGet.StatusCode);
-
-        var thiefGet = await thief.GetAsync(response.Headers.Location);
+        output.WriteLine("Location: {0}\n Body: {1}", response.Headers.Location, body);
         
-        Assert.Equal(HttpStatusCode.NotFound, thiefGet.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.NotNull(response.Headers.Location);
+        
+        Assert.Equal(HttpStatusCode.OK, getCreated.StatusCode);
     }
 
     [Fact(DisplayName = "Criar e atualizar uma tarefa deve funcionar, retornar 200 OK e os dados atualizados para uma nova versão.")]
     public async Task UpdateOldDescription()
     {
-        var owner = factory.CreateClientAs(OwnerId);
+        var owner = factory.CreateClientAs($"{GetRandomId}");
 
         var createTask = await CreateTaskExpectingSuccess(owner);
 
@@ -125,7 +123,7 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
     [Fact(DisplayName = "Atualizar uma tarefa na versão antiga deve retornar 409 Conflict.")]
     public async Task UpdateWithConflict()
     {
-        var owner = factory.CreateClientAs(OwnerId);
+        var owner = factory.CreateClientAs($"{GetRandomId}");
 
         var createTask = await CreateTaskExpectingSuccess(owner);
 
@@ -143,19 +141,23 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
     [Fact(DisplayName = "Completar uma tarefa deve retornar 204 no content.")]
     public async Task CompleteTaskItem()
     {
-        var owner = factory.CreateClientAs(OwnerId);
+        var owner = factory.CreateClientAs($"{GetRandomId}");
 
         var createTask = await CreateTaskExpectingSuccess(owner);
 
-        var updateTask = await owner.CompleteTaskItemExpectingSuccess(createTask.Headers.Location);
+        await owner.CompleteTaskItemExpectingSuccess(createTask.Headers.Location);
+
+        var getTask = await owner.GetAsync(createTask.Headers.Location);
+
+        var task = await getTask.JsonToDtoExpectingNotNull();
         
-        Assert.Equal(HttpStatusCode.NoContent, updateTask.StatusCode);
+        Assert.True(task.IsDone);
     }
 
     [Fact(DisplayName = "Completar uma tarefa já completada anteriormente deve retornar 204 no content SEM alterar a Version.")]
     public async Task CompleteTwice()
     {
-        var owner = factory.CreateClientAs(OwnerId);
+        var owner = factory.CreateClientAs($"{GetRandomId}");
 
         var createTask = await CreateTaskExpectingSuccess(owner);
 
@@ -163,35 +165,38 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
 
         var versionBeforeUpdate = task.Version;
 
-        var updateTask = await owner.CompleteTaskItemExpectingSuccess(createTask.Headers.Location);
+        await owner.CompleteTaskItemExpectingSuccess(createTask.Headers.Location);
+        
         var afterFirst = await owner.GetTaskExpectingNotNull(createTask.Headers.Location);
 
-        var secondUpdateTask = await owner.CompleteTaskItemExpectingSuccess(createTask.Headers.Location);
+        await owner.CompleteTaskItemExpectingSuccess(createTask.Headers.Location);
+        
         var afterSecond = await owner.GetTaskExpectingNotNull(createTask.Headers.Location);
-
-        Assert.Equal(HttpStatusCode.NoContent, updateTask.StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, secondUpdateTask.StatusCode);
 
         Assert.NotEqual(versionBeforeUpdate, afterFirst.Version);
         Assert.Equal(afterFirst.Version, afterSecond.Version);
     }
 
-    [Fact(DisplayName = "Deletar uma tarefa deve retornar 204 no content.")]
+    [Fact(DisplayName = "Deletar uma tarefa deve retornar 204 no content e apagá-la.")]
     public async Task DeleteTaskItem()
     {
-        var owner = factory.CreateClientAs(OwnerId);
+        var owner = factory.CreateClientAs($"{GetRandomId}");
 
         var createTask = await CreateTaskExpectingSuccess(owner);
 
         var deleteTask = await owner.DeleteAsync(createTask.Headers.Location);
         
         Assert.Equal(HttpStatusCode.NoContent, deleteTask.StatusCode);
+
+        var getTask = await owner.GetAsync(createTask.Headers.Location);
+        
+        Assert.Equal(HttpStatusCode.NotFound, getTask.StatusCode);
     }
     
     [Fact(DisplayName = "O delete é idempotente e deve retornar 204 no content mesmo em uma tarefa já deletada.")]
     public async Task DeleteTwice()
     {
-        var owner = factory.CreateClientAs(OwnerId);
+        var owner = factory.CreateClientAs($"{GetRandomId}");
 
         var createTask = await CreateTaskExpectingSuccess(owner);
 
@@ -205,10 +210,10 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
     
     // testes de paginação EXIGEM PageSize = 2 para bom funcionamento (setado em ApiFactory.cs)
     
-    [Fact(DisplayName = "Com 5 tarefas e 2 por página, avançar 3 páginas deve ter HasMore true (2) -> true (2) -> false (1), na mesma ordem em que foram criadas.")]
+    [Fact(DisplayName = "Com 5 tarefas e 2 por página, avançar 3 páginas deve ter HasMore true (2) -> true (2) -> false (1), na mesma ordem de criação.")]
     public async Task Next3Pages()
     {
-        var client = factory.CreateClientAs($"{Random.Shared.NextInt64()}");
+        var client = factory.CreateClientAs($"{GetRandomId}");
 
         var taskItemsIds = new Guid[5];
 
@@ -229,7 +234,7 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
         
         Assert.True(pageResult.HasMore);
         Assert.Equal(2, pageResult.TaskItems.Count);
-        Assert.Equal(taskItemsIds.Take(2).ToArray(), pageResult
+        Assert.Equal(taskItemsIds[..2], pageResult
             .TaskItems
             .Select(t => t.Id)
             .ToArray());
@@ -240,7 +245,7 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
 
         Assert.True(page2Result.HasMore);
         Assert.Equal(2, page2Result.TaskItems.Count);
-        Assert.Equal(taskItemsIds.Skip(2).Take(2).ToArray(), page2Result
+        Assert.Equal(taskItemsIds[2..4], page2Result
             .TaskItems
             .Select(t => t.Id)
             .ToArray());
@@ -257,7 +262,7 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
     [Fact(DisplayName = "Com 5 tarefas e 2 por página, voltar 3 páginas deve ter HasMore true (2) -> true (2) -> false (1), na mesma ordem de criação.")]
     public async Task Back3Pages()
     {
-        var client = factory.CreateClientAs($"{Random.Shared.NextInt64()}");
+        var client = factory.CreateClientAs($"{GetRandomId}");
 
         var taskItemsIds = new Guid[5];
 
@@ -278,7 +283,7 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
 
         Assert.True(lastPageResult.HasMore);
         Assert.Equal(2, lastPageResult.TaskItems.Count);
-        Assert.Equal(taskItemsIds.TakeLast(2).ToArray(), lastPageResult
+        Assert.Equal(taskItemsIds[^2..], lastPageResult
             .TaskItems
             .Select(t => t.Id)
             .ToArray());
@@ -289,7 +294,7 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
 
         Assert.True(previousPageResult.HasMore);
         Assert.Equal(2, previousPageResult.TaskItems.Count);
-        Assert.Equal(taskItemsIds.Skip(1).Take(2).ToArray(), previousPageResult
+        Assert.Equal(taskItemsIds[1..3], previousPageResult
             .TaskItems
             .Select(t => t.Id)
             .ToArray());
@@ -301,5 +306,78 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
         Assert.False(firstPageResult.HasMore);
         Assert.Single(firstPageResult.TaskItems);
         Assert.Equal(taskItemsIds[0], firstPageResult.TaskItems[0].Id);
+    }
+    
+    [Fact(DisplayName = "Buscar a tarefa de outro usuário deve retornar 404 not found mesmo que o id esteja certo.")]
+    public async Task GetOtherTaskItem()
+    {
+        var owner = factory.CreateClientAs(OwnerId);
+        var thief = factory.CreateClientAs(ThiefId);
+
+        var response = await CreateTaskExpectingSuccess(owner);
+
+        var ownerGet = await owner.GetAsync(response.Headers.Location);
+
+        Assert.Equal(HttpStatusCode.OK, ownerGet.StatusCode);
+
+        var thiefGet = await thief.GetAsync(response.Headers.Location);
+        
+        Assert.Equal(HttpStatusCode.NotFound, thiefGet.StatusCode);
+    }
+
+    [Fact(DisplayName = "Completar a tarefa de outro usuário não deve funcionar, não deve alterar nada e retornar 404, mesmo que o id esteja certo.")]
+    public async Task CompleteOtherTaskItem()
+    {
+        var owner = factory.CreateClientAs(OwnerId);
+        var thief = factory.CreateClientAs(ThiefId);
+
+        var createTask = await CreateTaskExpectingSuccess(owner);
+
+        var task = await createTask.JsonToDtoExpectingNotNull();
+
+        var completeTaskPath = $"{createTask.Headers.Location?.ToString()}/complete";
+        var thiefComplete = await thief.PostAsync(completeTaskPath, null);
+
+        var getUpdatedTask = await owner.GetAsync(createTask.Headers.Location);
+
+        var updatedTask = await getUpdatedTask.JsonToDtoExpectingNotNull();
+        
+        Assert.Equal(HttpStatusCode.NotFound, thiefComplete.StatusCode);
+        
+        Assert.Equal(task.IsDone, updatedTask.IsDone);
+    }
+    
+    // esses são feitos pelo Claude
+    [Fact(DisplayName = "Atualizar a tarefa de outro usuário deve retornar 404 e não alterar nada.")]
+    public async Task UpdateOtherTaskItem()
+    {
+        var owner = factory.CreateClientAs(OwnerId);
+        var thief = factory.CreateClientAs(ThiefId);
+
+        var createTask = await CreateTaskExpectingSuccess(owner);
+        var task = await createTask.JsonToDtoExpectingNotNull();
+
+        var thiefUpdate = await thief.PatchAsJsonAsync(createTask.Headers.Location,
+            new UpdateTaskDescriptionRequest { Description = _validDescription + 'b', ExpectedVersion = task.Version });
+
+        var after = await owner.GetTaskExpectingNotNull(createTask.Headers.Location);
+
+        Assert.Equal(HttpStatusCode.NotFound, thiefUpdate.StatusCode);
+        Assert.Equal(task.Description, after.Description);
+    }
+
+    [Fact(DisplayName = "Deletar a tarefa de outro usuário não deve apagá-la.")]
+    public async Task DeleteOtherTaskItem()
+    {
+        var owner = factory.CreateClientAs(OwnerId);
+        var thief = factory.CreateClientAs(ThiefId);
+
+        var createTask = await CreateTaskExpectingSuccess(owner);
+
+        await thief.DeleteAsync(createTask.Headers.Location);
+
+        var ownerGet = await owner.GetAsync(createTask.Headers.Location);
+
+        Assert.Equal(HttpStatusCode.OK, ownerGet.StatusCode);
     }
 }

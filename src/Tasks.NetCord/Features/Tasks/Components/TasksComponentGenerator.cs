@@ -16,7 +16,7 @@ internal static class TasksComponentGenerator
             .WithText($"Total de tarefas: {totalCount}"));
 
     internal static EmbedProperties WithoutTasksPanelEmbed() => new EmbedProperties()
-        .WithDescription("Você não possui tarefas ainda, use o comando `/criar_tarefa` para criar uma nova tarefa (se esse comando já existir).");
+        .WithDescription("Você não possui tarefas ainda, use o comando `/criar_tarefa` para criar uma nova tarefa.");
 
     internal static EmbedProperties TaskEmbed(TaskItemDto task, string username) => new EmbedProperties()
         .WithTitle($"Tarefa de {username}")

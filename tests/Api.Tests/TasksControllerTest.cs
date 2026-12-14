@@ -347,7 +347,6 @@ public class TasksControllerTest(ApiFactory factory, ITestOutputHelper output) :
         Assert.Equal(task.IsDone, updatedTask.IsDone);
     }
     
-    // esses são feitos pelo Claude
     [Fact(DisplayName = "Atualizar a tarefa de outro usuário deve retornar 404 e não alterar nada.")]
     public async Task UpdateOtherTaskItem()
     {

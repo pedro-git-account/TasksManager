@@ -12,7 +12,7 @@ using Testcontainers.PostgreSql;
 
 namespace Api.Tests;
 
-// FORTEMENTE inspirado em código de IA
+// inspirado em código de IA
 
 public class FakeAuth(
     IOptionsMonitor<AuthenticationSchemeOptions> options,

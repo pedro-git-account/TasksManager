@@ -47,7 +47,7 @@ public sealed class TasksModal(ITaskService taskService) : ComponentInteractionM
             .WithFlags(MessageFlags.Ephemeral));
     }
 
-    [ComponentInteraction(TasksComponentsIds.CreateTaskModalid)]
+    [ComponentInteraction(TasksComponentsIds.CreateTaskModalId)]
     public async Task CreateTaskModal()
     {
         await RespondAsync(InteractionCallback.DeferredMessage(MessageFlags.Ephemeral));

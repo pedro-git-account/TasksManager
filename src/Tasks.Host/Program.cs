@@ -75,7 +75,7 @@ public class Program
             .AddScoped<DbHealth>()
             .AddScoped<ITaskService, TasksService>();
 
-        services.AddDiscordAuthenticatioon(discordClientSecret, discordClientId);
+        services.AddDiscordAuthentication(discordClientSecret, discordClientId);
 
         if (!string.IsNullOrWhiteSpace(frontendUrl))
         {

@@ -38,7 +38,7 @@ public static class ExtensionSetups
             });
     }
 
-    internal static void AddDiscordAuthenticatioon(this IServiceCollection services, string discordClientSecret, string discordClientId)
+    internal static void AddDiscordAuthentication(this IServiceCollection services, string discordClientSecret, string discordClientId)
     {
         services
             .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

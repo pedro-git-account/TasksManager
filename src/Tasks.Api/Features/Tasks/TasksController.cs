@@ -61,12 +61,8 @@ file static class Extensions
 [ApiController]
 public sealed class TasksController(ITaskService taskService) : ControllerBase
 {
-    public const string RateLimiterPolicyName = "por-ip";
+    public const string RateLimiterPolicyName = "per-user";
     
-    /// <summary>
-    /// Lista paginada (cursor). Use <c>after</c> pra avançar ou <c>before</c> pra voltar.
-    /// Sem nenhum dos dois, retorna a primeira página.
-    /// </summary>
     [HttpGet]
     public async Task<ActionResult<PageResult>> GetTasks([FromQuery] Guid? after, [FromQuery] Guid? before)
     {

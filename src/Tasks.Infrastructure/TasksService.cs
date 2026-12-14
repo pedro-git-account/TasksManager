@@ -110,7 +110,9 @@ public sealed class TasksService(AppDbContext db, IOptions<TasksServiceOptions> 
         return new Unit();
     }
     
-    // pegar N itens + 1 é um truque pra saber se existe página antes ou após
+    /// <summary>
+    /// Página seguinte ao <c>after</c>. Sem ele, retorna a primeira página.
+    /// </summary>
     public async Task<Result<PageResult, Error>> GetTasksAfterAsync(ulong creatorId, Guid? after)
     {
         var query = after.HasValue
@@ -138,6 +140,9 @@ public sealed class TasksService(AppDbContext db, IOptions<TasksServiceOptions> 
         };
     }
 
+    /// <summary>
+    /// Página anterior ao <c>before</c>. Sem ele, retorna a última página.
+    /// </summary>
     public async Task<Result<PageResult, Error>> GetTasksBeforeAsync(ulong creatorId, Guid? before)
     {
         var query = before.HasValue

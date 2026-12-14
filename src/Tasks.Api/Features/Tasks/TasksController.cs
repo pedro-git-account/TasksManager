@@ -63,17 +63,26 @@ public sealed class TasksController(ITaskService taskService) : ControllerBase
 {
     public const string RateLimiterPolicyName = "per-user";
     
-    [HttpGet]
-    public async Task<ActionResult<PageResult>> GetTasks([FromQuery] Guid? after, [FromQuery] Guid? before)
+    [HttpGet("after")]
+    public async Task<ActionResult<PageResult>> GetTasksAfter([FromQuery] Guid? cursor)
     {
-        if (after is not null && before is not null)
-            return new InvalidData("Informe apenas um entre 'after' e 'before', não os dois.").ToProblemResult();
-
         var userId = User.GetDiscordId();
 
-        var result = before is not null
-            ? await taskService.GetTasksBeforeAsync(userId, before)
-            : await taskService.GetTasksAfterAsync(userId, after);
+        var result = await taskService.GetTasksAfterAsync(userId, cursor);
+
+        return result switch
+        {
+            PageResult p => Ok(p),
+            Error e => e.ToProblemResult()
+        };
+    }
+    
+    [HttpGet("before")]
+    public async Task<ActionResult<PageResult>> GetTasksBefore([FromQuery] Guid? cursor)
+    {
+        var userId = User.GetDiscordId();
+
+        var result = await taskService.GetTasksBeforeAsync(userId, cursor);
 
         return result switch
         {

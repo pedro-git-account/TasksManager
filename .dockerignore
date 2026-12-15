@@ -50,3 +50,7 @@ TestResult.xml
 nunit-*.xml
 
 /tests
+/docs
+.obsidian/
+README.md
+LICENSE.md

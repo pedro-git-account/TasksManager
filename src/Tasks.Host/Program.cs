@@ -23,7 +23,7 @@ public class Program
     {
         var useNetCord = args.Length > 0 && args[0].Equals("netcord", StringComparison.OrdinalIgnoreCase);
         
-        DotNetEnv.Env.Load();
+        DotNetEnv.Env.TraversePath().Load();
 
         var builder = WebApplication.CreateBuilder(args);
         var config = builder.Configuration;

@@ -41,12 +41,10 @@
 ### 1. Configuração
 Copie o `.env.example` para um `.env` e preencha as variáveis:
 - **Obrigatórias:** `Discord__ClientId`, `Discord__ClientSecret` e as credenciais `POSTGRES_*`;
-- **Opcional com ressalva (bot):** `Discord__Token` (precisa se for rodar com o bot do Discord, **e por padrão o Dockerfile roda com argumento `netcord`**, substitua por `ENTRYPOINT ["dotnet", "Tasks.Host.dll"]` caso não queira o bot junto);
-- **Opcional (CORS):** `Frontend__Url` (se preenchida, libera CORS para essa origem, **deixe vazio (`""`) se não possuir frontend**).
+- **Obrigatória com ressalva (bot):** `Discord__Token`, precisa se for rodar com o bot do Discord, **e por padrão o Dockerfile roda com argumento `netcord`**, substitua por `ENTRYPOINT ["dotnet", "Tasks.Host.dll"]` caso não queira o bot junto;
+- **Opcional (CORS):** `Frontend__Url`, se preenchida, libera CORS para essa origem, **deixe vazio (`""`) se não possuir frontend**.
 
-No Discord Developer Portal, adicione a Redirect URI de acordo com como for rodar:
-- Docker: `http://localhost:8080/signin-discord`
-- Localmente: `http://localhost:5223/signin-discord`
+No Discord Developer Portal, adicione a Redirect URI: `http://localhost:8080/signin-discord`
 
 ### 2. Rodando com Docker (API + Bot + Banco)
 ```bash
@@ -54,20 +52,13 @@ docker compose up --build
 ```
 - Sobe o PostgreSQL 18, aplica as migrations automaticamente e inicia a API junto com o bot;
 - Disponível em `http://localhost:8080` (documentação Scalar em `/scalar`).
-
-### 3. Rodando localmente (.NET 11 + PostgreSQL)
-Com um PostgreSQL rodando, adicione `ConnectionStrings__Default` no `.env` (exemplo: `Host=localhost;Port=5432;Database=...;Username=...;Password=...`):
-- **Apenas a API:** `dotnet run --project src/Tasks.Host`
-- **API + Bot:** `dotnet run --project src/Tasks.Host -- netcord`
-- Disponível em `http://localhost:5223` (Scalar em `/scalar`).
-
-### 4. Testes
+### 3. Testes
 ```bash
 dotnet test
 ```
-*(Precisa do Docker rodando por causa do Testcontainers nos testes da API.)*
+*(Precisa do .NET 11 SDK e do Docker rodando por causa do Testcontainers nos testes da API.)*
 
-### 5. Extra
+### 4. Extra
 Em `/src/Tasks.Host/appsettings.json`, o tamanho das páginas pode ser alterado editando `"PageSize": 25`, 25 é o tamanho padrão pois os menus de seleção do Discord atualmente suportam 25 opções, modificar isso pode ocasionar comportamentos inesperados no bot.
 
 ---

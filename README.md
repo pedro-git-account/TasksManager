@@ -10,7 +10,7 @@
 - **Paginação:** Com cursor e UUID v7;
 - **Concorrência:** Otimista, usando `xmin` do PostgreSQL;
 - **API REST:** Com rate limiting e todas as funcionalidades do sistema;
-- **Bot do Discord**: Interface diferente para interagir com o sistema através dos comandos `/criar_tarefa` e `/painel_tarefas`:
+- **Bot do Discord:** Interface diferente para interagir com o sistema através dos comandos `/criar_tarefa` e `/painel_tarefas`:
 
 ![Painel de tarefas no Discord](docs/painel_tarefas.png)
 
@@ -36,7 +36,7 @@
 ```
 
 ---
-## Como Rodar
+## Como rodar
 
 ### 1. Configuração
 Copie o `.env.example` para um `.env` e preencha as variáveis:
@@ -83,11 +83,16 @@ Em `/src/Tasks.Host/appsettings.json`, o tamanho das páginas pode ser alterado 
 ## Decisões técnicas / o que eu aprendi
 - **Arquitetura em camadas:** como organizar um sistema adaptável e com baixo acoplamento estabelecendo contratos, permitindo usar o mesmo `ITaskService` em uma API REST padronizada e um bot do Discord sem necessidade dos consumidores saberem detalhes internos do banco de dados, seguindo alguns princípios SOLID, abstração e encapsulamento;
 - **Result pattern:** usar union type com `[Union]/IUnion` e closed hierarchies para modelar o domínio de forma organizada, com um `Result<T, TError>` escrito à mão para evitar valores nulos e métodos para lidar melhor com o wrapper, assim usando valores ao invés de exceções para erros esperados e hierarquia de erros com `Error` (`InvalidData`, `NotFound`, `Conflict`), isso torna os retornos dos métodos mais honestos e força o consumidor a tratar os erros;
-- **Segurança:** autenticação (OAuth2), autorização (`[Authorize]`), rate limiting e queries filtrando pelo id do dono, fazendo com que usuários que não sejam o dono não tenham acesso à tarefa mesmo com o id da tarefa estando certo, retornando `404 Not Found` ao invés de `403 Forbidden`, que vazaria a existência da entidade para outros usuários além do dono.
-- **Concorrência:** usar a coluna `xmin` do PostgreSQL como versão para concorrência otimista e evitar conflitos com a abordagem "db wins";
+- **Segurança:** autenticação (OAuth2), autorização (`[Authorize]`), rate limiting e queries filtrando pelo id do dono, fazendo com que usuários que não sejam o dono não tenham acesso à tarefa mesmo com o id da tarefa estando certo, retornando `404 Not Found` ao invés de `403 Forbidden`, que vazaria a existência da entidade para outros usuários além do dono;
+- **Concorrência:** usar a coluna `xmin` do PostgreSQL como versão para concorrência otimista e reporta conflitos para o cliente, evitando lost update;
 - **EF Core:** queries com `AsNoTracking()` e uso de `ExecuteUpdateAsync/ExecuteDeleteAsync` ao invés de tracking e carregar entidades sempre;
 - **Compatibilidade do contrato:** tipo `ulong` sendo convertido para `string` no JSON (`UlongAsStringConverter`), permitindo que clientes JS/TS e outros não tenham problemas com números extensos e arredondamentos;
-- **Operação robusta:** uso de um `GlobalExceptionHandler` devolvendo `ProblemDetails`, `DbHealth` bloqueando boot se houver mudança de model sem migration, `Dockerfile` + `compose.yaml` (com `.env` e `/tests` devidamente fora do build no `.dockerignore` e `.env` no .gitignore), testes unitários para o domínio e testes de integração para a API com Testcontainers e banco de dados real.
+- **Operação robusta:** uso de um `GlobalExceptionHandler` devolvendo `ProblemDetails`, `DbHealth` bloqueando boot se houver mudança de model sem migration, `Dockerfile` + `compose.yaml` (com `.env` e `/tests` devidamente fora do build no `.dockerignore` e `.env` no `.gitignore`), testes unitários para o domínio e testes de integração para a API com Testcontainers e banco de dados real.
+
+---
+## Problemas conhecidos
+- "Sucesso" com ressalvas: a rota `PATCH /tasks/{id}` retorna `200 OK` se a descrição que você quer salvar é igual a anterior, inclusive se a `ExpectedVersion` for uma versão desatualizada;
+- Conflito falso: a rota `POST /tasks/{id}/complete` altera a versão da coluna na primeira vez que é executada, então pode gerar conflitos em uma atualização de descrição, mesmo que sejam colunas diferentes.
 
 ---
 Licença Unlicense.
